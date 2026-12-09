@@ -747,15 +747,28 @@
 
 <script>
 /* ⚙️ FIREBASE CONFIG */
- const firebaseConfig = {
-  apiKey: "AIzaSyC004u-in29uFPGr1dr7dPqQDJobGwXfZ4",
+ // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyC0O4u-in29uFPGr1dr7dPqQDJoBgwXfZ4",
   authDomain: "project-x-game-b8c43.firebaseapp.com",
   databaseURL: "https://project-x-game-b8c43-default-rtdb.firebaseio.com",
   projectId: "project-x-game-b8c43",
   storageBucket: "project-x-game-b8c43.firebasestorage.app",
   messagingSenderId: "96076447047",
-  appId: "1:96076447047:web:b2a77f3a687a3119e52062"
+  appId: "1:96076447047:web:b2a77f3a687a3119e52062",
+  measurementId: "G-BQSK3Y9F4G"
 };
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 
 const storage = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
