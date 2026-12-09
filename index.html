@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Project X Game</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--violet:#ef4444;--cyan:#f87171;--pink:#b91c1c;--amber:#fbbf24;--green:#10b981;
+    --glass:rgba(220,38,38,.05);--stroke:rgba(220,38,38,.18)}
+  html,body{height:100%}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#050204;color:#f5e5e5;
+    min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  #bg{position:fixed;inset:0;z-index:0;opacity:.85}
+  .glow{position:fixed;border-radius:50%;filter:blur(120px);z-index:0;pointer-events:none;animation:float 18s ease-in-out infinite}
+  .glow.g1{width:520px;height:520px;background:#7f1d1d;top:-180px;left:-140px;opacity:.6}
+  .glow.g2{width:480px;height:480px;background:#450a0a;bottom:-200px;right:-140px;opacity:.7;animation-delay:-6s}
+  .glow.g3{width:400px;height:400px;background:#dc2626;top:40%;left:55%;opacity:.28;animation-delay:-12s}
+  @keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(60px,-50px) scale(1.15)}66%{transform:translate(-50px,40px) scale(.92)}}
+  .app{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:20px 20px 70px}
+  header{text-align:center;padding:48px 0 26px}
+  .badge{display:inline-block;font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;
+    padding:7px 16px;border-radius:100px;border:1px solid var(--stroke);background:var(--glass);
+    backdrop-filter:blur(12px);color:#fca5a5;margin-bottom:20px;animation:pulseBadge 3s ease-in-out infinite}
+  @keyframes pulseBadge{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{box-shadow:0 0 26px 0 rgba(220,38,38,.4)}}
+  h1{font-size:clamp(2.2rem,7vw,4.4rem);font-weight:900;letter-spacing:-3px;line-height:1;
+    background:linear-gradient(90deg,#dc2626,#f87171,#991b1b,#dc2626);background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shimmer 7s linear infinite;padding-bottom:6px}
+  @keyframes shimmer{to{background-position:300% 0}}
+  header p{color:#a08a8a;margin-top:14px;font-size:1.02rem}
+  .screen{display:none;animation:fadeUp .5s cubic-bezier(.2,.8,.2,1)}
+  .screen.active{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px;margin-top:20px}
+  .card{position:relative;background:var(--glass);border:1px solid var(--stroke);border-radius:22px;
+    padding:26px 24px;cursor:pointer;overflow:hidden;backdrop-filter:blur(14px);
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .35s}
+  .card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .35s;
+    background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),rgba(220,38,38,.25),transparent 45%)}
+  .card:hover::before{opacity:1}
+  .card:hover{transform:translateY(-9px) scale(1.015);border-color:rgba(220,38,38,.6);box-shadow:0 26px 70px -24px rgba(220,38,38,.85)}
+  .card .ico{font-size:2.5rem;display:block;margin-bottom:14px;transition:transform .35s}
+  .card:hover .ico{transform:scale(1.18) rotate(-6deg)}
+  .card h3{font-size:1.18rem;margin-bottom:8px;font-weight:700}
+  .card p{color:#a08a8a;font-size:.9rem;line-height:1.5}
+  .online-tag{position:absolute;top:18px;right:18px;font-size:.65rem;letter-spacing:.15em;
+    padding:3px 9px;border-radius:100px;background:rgba(220,38,38,.18);
+    border:1px solid rgba(220,38,38,.5);color:#fca5a5;font-weight:700}
+  .back{display:inline-flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--stroke);
+    color:#e8c5c5;padding:11px 20px;border-radius:100px;cursor:pointer;font-size:.9rem;
+    backdrop-filter:blur(12px);transition:.28s;margin-bottom:20px;font-family:inherit}
+  .back:hover{background:rgba(220,38,38,.15);transform:translateX(-4px);color:#fff}
+  .game{display:none}.game.active{display:block;animation:fadeUp .45s}
+  .panel{background:var(--glass);border:1px solid var(--stroke);border-radius:26px;padding:28px;
+    backdrop-filter:blur(16px);box-shadow:0 30px 90px -40px rgba(120,10,10,.9)}
+  .panel h2{font-size:1.6rem;margin-bottom:8px;letter-spacing:-.5px;color:#fca5a5}
+  .hint{color:#a08a8a;font-size:.92rem;margin-bottom:22px;line-height:1.5}
+  .stats{margin-top:18px;text-align:center;color:#b08a8a;font-size:.95rem}
+  .stats b{color:var(--cyan);font-size:1.1rem}
+  .reaction-box{height:250px;border-radius:22px;display:flex;align-items:center;justify-content:center;
+    font-size:1.35rem;font-weight:800;cursor:pointer;user-select:none;text-align:center;padding:20px;
+    background:linear-gradient(135deg,#1a0505,#2a0808);border:2px solid rgba(220,38,38,.3);transition:all .18s;color:#fca5a5}
+  .reaction-box.waiting{background:linear-gradient(135deg,#450a0a,#7f1d1d);border-color:#dc2626;color:#fca5a5}
+  .reaction-box.ready{background:linear-gradient(135deg,#065f46,#022c22);border-color:#10b981;box-shadow:0 0 70px rgba(16,185,129,.6);color:#6ee7b7}
+  .reaction-box.early{background:linear-gradient(135deg,#78350f,#451a03);border-color:#f59e0b;color:#fde68a}
+  .mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:430px;margin:0 auto}
+  .mem-card{aspect-ratio:1;cursor:pointer;position:relative;perspective:800px}
+  .mem-inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .mem-card.flipped .mem-inner{transform:rotateY(180deg)}
+  .mem-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:15px;
+    display:flex;align-items:center;justify-content:center;font-size:1.9rem;border:1px solid var(--stroke)}
+  .mem-front{background:linear-gradient(135deg,#450a0a,#1c0404);color:#f87171;font-weight:800;font-size:1.4rem}
+  .mem-card:hover .mem-front{border-color:rgba(220,38,38,.5)}
+  .mem-back{background:rgba(220,38,38,.1);transform:rotateY(180deg)}
+  .aim-area{position:relative;height:380px;border-radius:20px;overflow:hidden;
+    background:radial-gradient(circle at 50% 50%,rgba(220,38,38,.16),rgba(0,0,0,.4));
+    border:1px solid var(--stroke);display:flex;align-items:center;justify-content:center;cursor:crosshair}
+  .target{position:absolute;border-radius:50%;cursor:pointer;
+    background:radial-gradient(circle at 34% 32%,#fecaca,#ef4444 45%,#7f1d1d);
+    box-shadow:0 0 24px rgba(239,68,68,.85);will-change:transform,left,top}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=text],input[type=number]{flex:1;min-width:150px;background:rgba(220,38,38,.06);
+    border:1px solid var(--stroke);border-radius:14px;padding:14px 18px;color:#fff;font-size:1rem;
+    font-family:inherit;outline:none;transition:.25s}
+  input:focus{border-color:var(--violet);box-shadow:0 0 0 4px rgba(220,38,38,.18)}
+  .btn{background:linear-gradient(135deg,#991b1b,#dc2626);border:none;color:#fff;padding:14px 26px;
+    border-radius:14px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.28s;
+    box-shadow:0 10px 30px -12px rgba(220,38,38,.9)}
+  .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.15);box-shadow:0 16px 40px -12px rgba(220,38,38,1)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-ghost{background:rgba(220,38,38,.08);border:1px solid var(--stroke);color:#f5e5e5;
+    padding:14px 26px;border-radius:14px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.28s}
+  .btn-ghost:hover{background:rgba(220,38,38,.2)}
+  .game-log{margin-top:16px;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto}
+  .game-log div{padding:11px 16px;border-radius:12px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);font-size:.9rem;animation:fadeUp .3s;line-height:1.45}
+  .game-log .danger{border-color:rgba(239,68,68,.6);color:#fca5a5;background:rgba(239,68,68,.1)}
+  .game-log .good{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.08)}
+  .game-log .info{border-color:rgba(251,191,36,.4);color:#fde68a}
+  .mafia-circle{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:24px auto;
+    background:radial-gradient(circle,rgba(220,38,38,.15),transparent 70%);border-radius:50%}
+  .seat{position:absolute;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:.75rem;font-weight:700;text-align:center;
+    background:rgba(220,38,38,.08);border:2px solid rgba(220,38,38,.3);
+    color:#e0c0c0;transition:all .4s cubic-bezier(.2,.8,.2,1);transform:translate(-50%,-50%)}
+  .seat.you{border-color:var(--violet);box-shadow:0 0 20px rgba(220,38,38,.6);color:#fff}
+  .seat.dead{background:rgba(60,50,50,.5);border-color:rgba(100,80,80,.4);color:rgba(140,120,120,.6);opacity:.55}
+  .seat.mafia-win{border-color:#ef4444;box-shadow:0 0 30px 4px rgba(239,68,68,.8);background:rgba(239,68,68,.2);color:#fff}
+  .seat.civ-win{border-color:#10b981;box-shadow:0 0 30px 4px rgba(16,185,129,.8);background:rgba(16,185,129,.18);color:#fff}
+  .seat .role-label{font-size:.55rem;opacity:.85;margin-top:2px;letter-spacing:.05em}
+  .mafia-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .mafia-btn{flex:1;min-width:130px;padding:13px 18px;border-radius:12px;border:1px solid var(--stroke);
+    background:rgba(220,38,38,.07);color:#f5e5e5;font-family:inherit;font-size:.9rem;font-weight:600;
+    cursor:pointer;transition:.25s}
+  .mafia-btn:hover:not(:disabled){background:rgba(220,38,38,.22);border-color:rgba(220,38,38,.5)}
+  .mafia-btn:disabled{opacity:.35;cursor:not-allowed}
+  .z-canvas-wrap{position:relative;max-width:720px;margin:0 auto}
+  #zombie-canvas{width:100%;aspect-ratio:3/2;border-radius:18px;
+    border:1px solid var(--stroke);box-shadow:0 0 60px -18px rgba(220,38,38,.8);display:block;background:#0a0404;touch-action:none}
+  .z-hud{display:flex;justify-content:space-between;max-width:720px;margin:0 auto 12px;
+    padding:12px 16px;background:rgba(220,38,38,.07);border:1px solid var(--stroke);border-radius:12px;font-size:.9rem;flex-wrap:wrap;gap:8px}
+  .z-hud b{color:var(--cyan)}
+  .z-hud .hpbar{width:120px;height:10px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;margin-left:8px;display:inline-block;vertical-align:middle}
+  .z-hud .hpfill{height:100%;background:linear-gradient(90deg,#991b1b,#ef4444);transition:width .2s}
+  .plot{max-width:600px;margin:0 auto;padding:30px 26px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);border-radius:20px;line-height:1.7;color:#e8c5c5}
+  .plot h3{color:#fca5a5;margin-bottom:14px;font-size:1.3rem}
+  .plot p{margin-bottom:12px}
+  .plot .emph{color:#fbbf24;font-weight:700}
+  .chat-panel{margin-top:20px;border:1px solid var(--stroke);border-radius:16px;overflow:hidden;
+    background:rgba(20,0,0,.5)}
+  .chat-messages{height:160px;overflow-y:auto;padding:12px;font-size:.85rem;line-height:1.5;
+    display:flex;flex-direction:column;gap:6px}
+  .chat-msg{color:#e8c5c5}
+  .chat-msg b{color:#fca5a5}
+  .chat-input-row{display:flex;gap:8px;padding:8px;border-top:1px solid var(--stroke)}
+  .chat-input-row input{flex:1;padding:10px 14px;border-radius:10px;font-size:.9rem;min-width:0}
+  .chat-input-row button{padding:10px 18px;border-radius:10px;font-size:.9rem}
+  .room-code-display{font-size:2.6rem;font-weight:900;letter-spacing:.4em;color:var(--violet);
+    text-align:center;padding:20px;background:rgba(220,38,38,.1);border-radius:16px;
+    border:1px dashed rgba(220,38,38,.5);margin:16px 0;animation:pulseCode 2s ease-in-out infinite}
+  @keyframes pulseCode{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{box-shadow:0 0 30px 0 rgba(220,38,38,.5)}}
+  .waiting-note{color:#fca5a5;font-size:.92rem;animation:pulseBadge 2s ease-in-out infinite;text-align:center;padding:14px}
+  .online-box{text-align:center;padding:8px 0}
+  .online-box h3{font-size:1.15rem;margin-bottom:10px;color:#fca5a5}
+  .online-box p{color:#a08a8a;font-size:.9rem;margin-bottom:16px;line-height:1.5}
+  .online-status-badge{display:inline-block;padding:6px 14px;border-radius:100px;font-size:.8rem;
+    font-weight:700;letter-spacing:.05em;margin-bottom:14px}
+  .online-status-badge.your-turn{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
+  .online-status-badge.opp-turn{background:rgba(120,100,100,.15);color:#a08a8a;border:1px solid rgba(120,100,100,.3)}
+  .online-status-badge.win{background:rgba(251,191,36,.15);color:#fde68a;border:1px solid rgba(251,191,36,.4)}
+  .online-status-badge.lose{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.5)}
+  .mode-tabs{display:flex;gap:8px;margin-bottom:20px;justify-content:center}
+  .mode-tab{padding:10px 22px;border-radius:100px;border:1px solid var(--stroke);background:rgba(220,38,38,.05);
+    color:#e8c5c5;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:600;transition:.25s}
+  .mode-tab:hover{background:rgba(220,38,38,.15)}
+  .mode-tab.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border-color:transparent;
+    box-shadow:0 8px 24px -10px rgba(220,38,38,.9)}
+  .xo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:20px auto;aspect-ratio:1}
+  .xo-cell{background:rgba(220,38,38,.05);border:1px solid var(--stroke);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;font-size:3rem;font-weight:900;cursor:pointer;
+    transition:.25s;user-select:none;color:#f87171}
+  .xo-cell:hover:not(.taken){background:rgba(220,38,38,.15);border-color:rgba(220,38,38,.5)}
+  .xo-cell.taken{cursor:default}
+  .xo-cell.x{color:#f87171;text-shadow:0 0 20px rgba(248,113,113,.8)}
+  .xo-cell.o{color:#fbbf24;text-shadow:0 0 20px rgba(251,191,36,.8)}
+  .xo-cell.win{background:rgba(16,185,129,.2);border-color:#10b981;animation:pulseBadge 1.2s ease-in-out infinite}
+  .roulette-cylinder{display:flex;justify-content:center;gap:10px;margin:22px 0;flex-wrap:wrap}
+  .chamber{width:52px;height:52px;border-radius:50%;border:2px solid rgba(220,38,38,.3);
+    background:rgba(220,38,38,.06);display:flex;align-items:center;justify-content:center;font-size:1.2rem;transition:.3s;color:#e8c5c5}
+  .chamber.fired{border-color:rgba(239,68,68,.8);background:rgba(239,68,68,.18);color:#fca5a5}
+  .chamber.bullet{border-color:#f87171;box-shadow:0 0 22px rgba(248,113,113,.8);background:rgba(239,68,68,.25);color:#fff}
+  .roulette-status{text-align:center;font-size:1.15rem;font-weight:700;margin:12px 0;min-height:32px;color:#fca5a5}
+  .snake-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;position:relative}
+  #snake-canvas{border-radius:18px;border:1px solid var(--stroke);box-shadow:0 0 60px -18px rgba(220,38,38,.9);max-width:100%;touch-action:none}
+  .guess-log{margin-top:18px;display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto}
+  .guess-log div{padding:11px 16px;border-radius:12px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);font-size:.92rem;animation:fadeUp .3s}
+  .guess-log .hi{border-color:rgba(239,68,68,.5);color:#fca5a5}
+  .guess-log .lo{border-color:rgba(251,191,36,.5);color:#fde68a}
+  .guess-log .win{border-color:rgba(16,185,129,.6);color:#6ee7b7;background:rgba(16,185,129,.12)}
+  footer{text-align:center;color:#6a4a4a;font-size:.82rem;margin-top:50px}
+  ::-webkit-scrollbar{width:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(220,38,38,.4);border-radius:8px}
+</style>
+
+<!-- ENHANCED UI v2 (можно удалить для отката) -->
+<style id="enhanced-ui">
+  body::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.035;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/></svg>")}
+  h1{text-shadow:0 4px 30px rgba(220,38,38,.4);filter:drop-shadow(0 0 40px rgba(220,38,38,.35))}
+  header{position:relative}
+  header::before,header::after{content:'';position:absolute;top:42%;width:14%;max-width:110px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(248,113,113,.55));pointer-events:none}
+  header::before{right:58%}header::after{left:58%;transform:scaleX(-1)}
+  .card{background:linear-gradient(145deg,rgba(220,38,38,.08),rgba(120,10,10,.02) 60%,rgba(220,38,38,.04));
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -1px 0 rgba(0,0,0,.55) inset,0 22px 44px -22px rgba(0,0,0,.9),0 0 0 1px rgba(220,38,38,.08);isolation:isolate}
+  .card::after{content:'';position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0deg,rgba(248,113,113,.18) 60deg,transparent 130deg);
+    opacity:0;transition:opacity .5s;animation:cardSpin 6s linear infinite paused;pointer-events:none;z-index:-1}
+  .card:hover::after{opacity:1;animation-play-state:running}
+  @keyframes cardSpin{to{transform:rotate(360deg)}}
+  .cards .card{animation:cardIn .65s cubic-bezier(.2,.8,.2,1) backwards}
+  .cards .card:nth-child(1){animation-delay:0s}.cards .card:nth-child(2){animation-delay:.05s}
+  .cards .card:nth-child(3){animation-delay:.1s}.cards .card:nth-child(4){animation-delay:.15s}
+  .cards .card:nth-child(5){animation-delay:.2s}.cards .card:nth-child(6){animation-delay:.25s}
+  .cards .card:nth-child(7){animation-delay:.3s}.cards .card:nth-child(8){animation-delay:.35s}
+  .cards .card:nth-child(9){animation-delay:.4s}
+  @keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .online-tag{background:linear-gradient(90deg,rgba(220,38,38,.18),rgba(248,113,113,.32),rgba(220,38,38,.18));
+    background-size:200% 100%;animation:tagShine 3s linear infinite}
+  @keyframes tagShine{to{background-position:-200% 0}}
+  .panel{position:relative;background:linear-gradient(180deg,rgba(248,113,113,.05),transparent 25%),var(--glass);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 -30px 80px -40px rgba(220,38,38,.18) inset,0 50px 120px -50px rgba(120,10,10,.95)}
+  .panel::before{content:'';position:absolute;top:0;left:22%;right:22%;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(248,113,113,.65),transparent)}
+  .btn{position:relative;overflow:hidden;background:linear-gradient(135deg,#991b1b 0%,#dc2626 50%,#b91c1c 100%);
+    box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 -2px 0 rgba(0,0,0,.35) inset,0 12px 32px -14px rgba(220,38,38,.95)}
+  .btn::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);
+    transform:translateX(-120%);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+  .btn:hover:not(:disabled)::before{transform:translateX(120%)}
+  input[type=text]:focus,input[type=number]:focus{border-color:rgba(248,113,113,.8);background:rgba(220,38,38,.1);
+    box-shadow:0 0 0 4px rgba(220,38,38,.15),0 0 30px -6px rgba(220,38,38,.55)}
+  .chat-messages{background:linear-gradient(180deg,rgba(10,4,4,.7),rgba(15,5,5,.9));padding:14px;gap:8px}
+  .chat-msg{padding:8px 12px;border-radius:14px 14px 14px 4px;background:rgba(220,38,38,.12);
+    border:1px solid rgba(220,38,38,.2);max-width:88%;align-self:flex-start;animation:msgIn .3s ease-out;line-height:1.4}
+  .chat-msg b{display:block;font-size:.72rem;margin-bottom:3px;color:#fca5a5;letter-spacing:.02em}
+  @keyframes msgIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+  .seat{box-shadow:0 0 0 1px rgba(255,255,255,.04) inset,0 0 22px -6px rgba(220,38,38,.5)}
+  .seat.dead{box-shadow:0 0 0 1px rgba(120,120,120,.15) inset}
+  .room-code-display{background:linear-gradient(135deg,rgba(220,38,38,.18),rgba(127,29,29,.08));
+    box-shadow:0 0 0 1px rgba(220,38,38,.35) inset,0 0 50px -12px rgba(220,38,38,.7);
+    text-shadow:0 0 24px rgba(220,38,38,.8);color:#fca5a5}
+  .game-log div{background:linear-gradient(90deg,rgba(220,38,38,.06),rgba(220,38,38,.02));transition:transform .2s,background .2s}
+  .game-log div:hover{transform:translateX(3px);background:rgba(220,38,38,.1)}
+  .mode-tab{position:relative;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 -1px 0 rgba(0,0,0,.4) inset}
+  .mode-tab.active{box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 -2px 0 rgba(0,0,0,.4) inset,0 10px 28px -12px rgba(220,38,38,1)}
+  .xo-cell{transition:transform .2s,background .25s,border-color .25s,box-shadow .25s}
+  .xo-cell:hover:not(.taken){transform:scale(1.04);box-shadow:0 0 30px -8px rgba(220,38,38,.6)}
+  .chamber{background:radial-gradient(circle at 30% 30%,rgba(248,113,113,.15),rgba(220,38,38,.04));
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -2px 0 rgba(0,0,0,.5) inset}
+  .chamber.bullet{animation:bulletPulse 1.5s ease-in-out infinite}
+  @keyframes bulletPulse{0%,100%{box-shadow:0 0 22px rgba(248,113,113,.8)}50%{box-shadow:0 0 40px rgba(248,113,113,1)}}
+  #zombie-canvas{box-shadow:0 0 80px -20px rgba(220,38,38,.9),0 20px 60px -20px rgba(0,0,0,1)}
+  .online-status-badge{box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+  .game-log,.guess-log,.chat-messages{scroll-behavior:smooth}
+  @media(max-width:480px){.btn,.btn-ghost,.mafia-btn{padding:12px 18px;font-size:.88rem}
+    header::before,header::after{display:none}}
+</style>
+
+<!-- ============================================================
+     UX v3 — НАСТРОЙКИ + ТАЧ-КОНТРОЛЫ (можно удалить для отката)
+     ============================================================ -->
+<style id="ux-v3">
+  /* Кнопка настроек */
+  .settings-btn{position:fixed;top:18px;right:18px;z-index:100;width:48px;height:48px;border-radius:50%;
+    background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.4);backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:center;font-size:1.5rem;cursor:pointer;
+    transition:.3s;color:#fca5a5}
+  .settings-btn:hover{background:rgba(220,38,38,.3);transform:rotate(90deg) scale(1.1);color:#fff}
+  @media(max-width:480px){.settings-btn{top:12px;right:12px;width:42px;height:42px;font-size:1.2rem}}
+
+  /* Модалка настроек */
+  .settings-overlay{position:fixed;inset:0;background:rgba(5,2,4,.9);backdrop-filter:blur(10px);
+    z-index:200;display:none;align-items:center;justify-content:center;padding:20px;
+    animation:fadeIn .25s ease}
+  .settings-overlay.active{display:flex}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .settings-modal{background:linear-gradient(180deg,#0a0404,#050202);border:1px solid rgba(220,38,38,.35);
+    border-radius:24px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;
+    box-shadow:0 40px 100px -20px rgba(220,38,38,.5);position:relative;animation:modalIn .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes modalIn{from{opacity:0;transform:translateY(30px) scale(.96)}to{opacity:1;transform:none}}
+  .settings-close{position:absolute;top:14px;right:18px;width:36px;height:36px;border-radius:50%;
+    background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#fca5a5;
+    font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.25s}
+  .settings-close:hover{background:rgba(220,38,38,.3);color:#fff;transform:rotate(90deg)}
+  .settings-modal h2{color:#fca5a5;margin-bottom:18px;font-size:1.5rem;letter-spacing:-.3px}
+  .settings-tabs{display:flex;gap:6px;margin-bottom:20px;padding:4px;background:rgba(220,38,38,.05);
+    border-radius:100px;border:1px solid rgba(220,38,38,.15)}
+  .settings-tab{flex:1;padding:10px 16px;border-radius:100px;border:none;background:transparent;
+    color:#a08a8a;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:700;transition:.25s}
+  .settings-tab.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;
+    box-shadow:0 6px 20px -8px rgba(220,38,38,.9)}
+  .settings-pane{display:none;animation:fadeIn .25s}
+  .settings-pane.active{display:block}
+  .settings-group{margin-bottom:22px}
+  .settings-group-title{font-size:.75rem;text-transform:uppercase;letter-spacing:.15em;
+    color:#f87171;margin-bottom:10px;font-weight:700}
+  .settings-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:10px 0;border-bottom:1px solid rgba(220,38,38,.08)}
+  .settings-row:last-child{border-bottom:none}
+  .settings-row label{flex:1;font-size:.92rem;color:#e8c5c5}
+  .settings-row .desc{display:block;font-size:.75rem;color:#8a6a6a;margin-top:2px}
+  .settings-row select{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);
+    border-radius:10px;padding:8px 12px;color:#fff;font-family:inherit;font-size:.88rem;outline:none;cursor:pointer}
+  .settings-row select:focus{border-color:#f87171}
+  .settings-row input[type=range]{width:110px;accent-color:#dc2626}
+  .settings-row .range-val{font-size:.82rem;color:#fca5a5;min-width:34px;text-align:right;font-weight:700}
+  .toggle{position:relative;width:44px;height:24px;background:rgba(220,38,38,.15);
+    border-radius:100px;border:1px solid rgba(220,38,38,.3);cursor:pointer;transition:.25s;flex-shrink:0}
+  .toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;
+    border-radius:50%;background:#8a6a6a;transition:.25s}
+  .toggle.on{background:rgba(220,38,38,.5);border-color:#dc2626}
+  .toggle.on::after{left:22px;background:#fff;box-shadow:0 0 12px rgba(248,113,113,.8)}
+  .settings-quality{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+  .q-btn{padding:14px 10px;border-radius:12px;border:1px solid rgba(220,38,38,.2);
+    background:rgba(220,38,38,.05);color:#e8c5c5;cursor:pointer;font-family:inherit;
+    font-size:.85rem;font-weight:700;transition:.25s;text-align:center}
+  .q-btn .q-sub{display:block;font-size:.7rem;color:#8a6a6a;font-weight:400;margin-top:4px;letter-spacing:.05em}
+  .q-btn.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border-color:transparent;
+    box-shadow:0 8px 24px -10px rgba(220,38,38,.9)}
+  .q-btn.active .q-sub{color:rgba(255,255,255,.7)}
+
+  /* Виртуальный джойстик */
+  .v-joy{position:absolute;width:120px;height:120px;border-radius:50%;
+    background:rgba(220,38,38,.18);border:2px solid rgba(220,38,38,.5);
+    touch-action:none;display:none;z-index:20;backdrop-filter:blur(4px);
+    box-shadow:0 0 30px -8px rgba(220,38,38,.7),0 0 0 4px rgba(220,38,38,.1) inset}
+  .v-joy.active{display:block}
+  .v-joy-knob{position:absolute;top:50%;left:50%;width:50%;height:50%;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,#fca5a5,#991b1b 70%);
+    transform:translate(-50%,-50%);pointer-events:none;
+    box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 20px rgba(248,113,113,.7) inset}
+  .v-fire{position:absolute;bottom:30px;width:80px;height:80px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fecaca,#dc2626 50%,#7f1d1d);
+    border:2px solid rgba(248,113,113,.8);display:none;align-items:center;justify-content:center;
+    font-size:2rem;cursor:pointer;z-index:20;touch-action:none;
+    box-shadow:0 0 30px rgba(239,68,68,.7),0 0 0 4px rgba(239,68,68,.1) inset;
+    transition:transform .1s;user-select:none}
+  .v-fire:active{transform:scale(.92);box-shadow:0 0 50px rgba(239,68,68,1)}
+  .v-fire.active{display:flex}
+
+  /* D-pad для змейки */
+  .snake-dpad{display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    gap:6px;margin-top:12px;width:180px;height:180px}
+  .snake-dpad.active{display:grid}
+  .dpad-btn{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.4);border-radius:12px;
+    color:#fca5a5;font-size:1.4rem;font-weight:700;cursor:pointer;user-select:none;
+    touch-action:manipulation;transition:.15s;display:flex;align-items:center;justify-content:center}
+  .dpad-btn:active{background:rgba(220,38,38,.4);transform:scale(.95);color:#fff}
+  .dpad-btn.up{grid-column:2;grid-row:1}
+  .dpad-btn.left{grid-column:1;grid-row:2}
+  .dpad-btn.right{grid-column:3;grid-row:2}
+  .dpad-btn.down{grid-column:2;grid-row:3}
+
+  /* Влияние качества на CSS */
+  body.no-glow .glow{display:none}
+  body.no-glow .card:hover{box-shadow:0 20px 50px -24px rgba(220,38,38,.4)}
+  body.no-glow .panel{box-shadow:0 20px 50px -30px rgba(0,0,0,.9)}
+  body.no-glow .btn{box-shadow:0 6px 20px -12px rgba(220,38,38,.6)}
+  body.no-anim *{animation-duration:0.01s !important;animation-delay:0s !important;
+    transition-duration:0.01s !important}
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<button class="settings-btn" id="settings-open" title="Настройки">⚙️</button>
+
+<div class="settings-overlay" id="settings-overlay">
+  <div class="settings-modal">
+    <button class="settings-close" id="settings-close">✕</button>
+    <h2>⚙️ Настройки</h2>
+    <div class="settings-tabs">
+      <button class="settings-tab active" data-stab="graphics">🎨 Графика</button>
+      <button class="settings-tab" data-stab="controls">📱 Управление</button>
+    </div>
+    <div class="settings-pane active" id="pane-graphics">
+      <div class="settings-group">
+        <div class="settings-group-title">Качество</div>
+        <div class="settings-quality">
+          <button class="q-btn" data-q="low">Низкое<span class="q-sub">экономия</span></button>
+          <button class="q-btn" data-q="medium">Среднее<span class="q-sub">баланс</span></button>
+          <button class="q-btn" data-q="high">Высокое<span class="q-sub">красиво</span></button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Эффекты</div>
+        <div class="settings-row">
+          <label>Частицы фона<span class="desc">Сколько светящихся точек плавает на фоне</span></label>
+          <input type="range" id="set-particles" min="10" max="100" step="5">
+          <span class="range-val" id="set-particles-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Свечение<span class="desc">Glow-эффекты и свечение фона</span></label>
+          <div class="toggle" id="set-glow"></div>
+        </div>
+        <div class="settings-row">
+          <label>Анимации<span class="desc">Плавные переходы и появления</span></label>
+          <div class="toggle" id="set-anim"></div>
+        </div>
+        <div class="settings-row">
+          <label>Кровь<span class="desc">Частицы крови в зомби-игре</span></label>
+          <div class="toggle" id="set-blood"></div>
+        </div>
+        <div class="settings-row">
+          <label>Тряска экрана<span class="desc">При укусе в зомби-игре</span></label>
+          <div class="toggle" id="set-shake"></div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="pane-controls">
+      <div class="settings-group">
+        <div class="settings-group-title">Тач-управление</div>
+        <div class="settings-row">
+          <label>Режим<span class="desc">Когда показывать экранные кнопки</span></label>
+          <select id="set-touch">
+            <option value="auto">Авто</option>
+            <option value="always">Всегда</option>
+            <option value="off">Выкл</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>Размер джойстика<span class="desc">Диаметр в пикселях</span></label>
+          <input type="range" id="set-joysize" min="80" max="160" step="10">
+          <span class="range-val" id="set-joysize-val">120</span>
+        </div>
+        <div class="settings-row">
+          <label>Прозрачность<span class="desc">Насколько виден джойстик</span></label>
+          <input type="range" id="set-joyopacity" min="30" max="100" step="5">
+          <span class="range-val" id="set-joyopacity-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Сторона джойстика<span class="desc">Кнопка огня уходит на другую сторону</span></label>
+          <select id="set-joyside">
+            <option value="left">Слева</option>
+            <option value="right">Справа</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Змейка</div>
+        <div class="settings-row">
+          <label>Способ управления<span class="desc">Свайпы по полю или экранный D-pad</span></label>
+          <select id="set-snakeinput">
+            <option value="swipe">Свайпы</option>
+            <option value="dpad">D-pad</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Подсказки</div>
+        <p style="color:#8a6a6a;font-size:.82rem;line-height:1.5">
+          <b style="color:#fca5a5">Зомби:</b> джойстик — движение, тап по полю — стрельба в точку, кнопка «🔥» — автонаведение на ближайшего.<br>
+          <b style="color:#fca5a5">Змейка:</b> свайпай в нужную сторону или жми кнопки D-pad.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="badge">✦ mini-games ✦</div>
+    <h1>Project X Game</h1>
+    <p>Десять игр. Онлайн-режимы. Чат. Погнали.</p>
+  </header>
+
+  <main>
+    <div id="menu" class="screen active">
+      <div class="cards">
+        <div class="card" data-game="reaction"><span class="ico">⚡</span><h3>Реакция</h3><p>Жми как только станет зелёным.</p></div>
+        <div class="card" data-game="memory"><span class="ico">🧠</span><h3>Память</h3><p>Найди все пары.</p></div>
+        <div class="card" data-game="aim"><span class="ico">🎯</span><h3>Точность</h3><p>Двигающиеся мишени. Сложнее с каждым попаданием.</p></div>
+        <div class="card" data-game="guess"><span class="online-tag">ОНЛАЙН</span><span class="ico">🎲</span><h3>Угадай число</h3><p>Соло или с другом: один загадывает — другой угадывает.</p></div>
+        <div class="card" data-game="snake"><span class="ico">🐍</span><h3>Змейка</h3><p>Классика.</p></div>
+        <div class="card" data-game="mafia"><span class="online-tag">ОНЛАЙН</span><span class="ico">🕵️</span><h3>Мафия</h3><p>Соло с ботами или с реальными людьми.</p></div>
+        <div class="card" data-game="zombie"><span class="ico">🧟</span><h3>Зомби-апокалипсис</h3><p>Top-down карта. Волны зомби. Сюжет.</p></div>
+        <div class="card" data-game="roulette"><span class="online-tag">ОНЛАЙН</span><span class="ico">🔫</span><h3>Русская рулетка</h3><p>Соло или онлайн.</p></div>
+        <div class="card" data-game="xo"><span class="online-tag">ОНЛАЙН</span><span class="ico">❌⭕</span><h3>Neon X-O</h3><p>Крестики-нолики онлайн.</p></div>
+      </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+      <button class="back" id="back-btn">← В меню</button>
+
+      <div class="game" id="g-reaction"><div class="panel">
+        <h2>⚡ Реакция</h2><p class="hint">Дождись зелёного — и жми.</p>
+        <div class="reaction-box" id="reaction-box">Нажми, чтобы начать</div>
+        <div class="stats">Рекорд: <b id="reaction-best">—</b></div>
+      </div></div>
+
+      <div class="game" id="g-memory"><div class="panel">
+        <h2>🧠 Память</h2><p class="hint">Найди все пары.</p>
+        <div class="mem-grid" id="mem-grid"></div>
+        <div class="stats" id="mem-info">Ходы: 0</div>
+      </div></div>
+
+      <div class="game" id="g-aim"><div class="panel">
+        <h2>🎯 Точность</h2><p class="hint">Мишени двигаются и ускоряются с каждым попаданием.</p>
+        <div class="aim-area" id="aim-area"></div>
+        <div class="stats" id="aim-info">Нажми «Старт»</div>
+        <div class="row" style="margin-top:16px;justify-content:center">
+          <button class="btn" id="aim-start">Старт</button>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-guess"><div class="panel">
+        <h2>🎲 Угадай число</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-gmode="solo">Соло</button>
+          <button class="mode-tab" data-gmode="online">Онлайн</button>
+        </div>
+        <div id="guess-solo">
+          <p class="hint">Загадано число 1–100.</p>
+          <div class="row">
+            <input type="number" id="guess-input" placeholder="Число (1–100)" min="1" max="100">
+            <button class="btn" id="guess-btn">Проверить</button>
+          </div>
+          <div class="guess-log" id="guess-log"></div>
+          <div class="stats" id="guess-stats">Попытки: 0</div>
+        </div>
+        <div id="guess-online" style="display:none">
+          <div id="go-lobby"><div class="online-box">
+            <h3>Угадай число с другом</h3>
+            <p>Один загадывает — другой угадывает.</p>
+            <button class="btn" id="go-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="go-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="go-join">Войти</button>
+            </div>
+            <p id="go-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="go-waiting" style="display:none">
+            <div class="online-box"><h3>Комната создана</h3><p>Код для друга:</p>
+              <div class="room-code-display" id="go-room-code">—</div>
+              <div class="waiting-note">⏳ Ждём соперника...</div>
+              <button class="btn-ghost" id="go-cancel" style="margin-top:16px">Отмена</button>
+            </div>
+          </div>
+          <div id="go-play" style="display:none">
+            <div style="text-align:center;margin-bottom:14px" id="go-role-info"></div>
+            <div id="go-turn-badge"></div>
+            <div id="go-setter" style="display:none">
+              <p class="hint">Ты загадываешь.</p>
+              <div class="row">
+                <input type="number" id="go-number" min="1" max="100" placeholder="Твоё число">
+                <button class="btn" id="go-set">Загадать</button>
+              </div>
+            </div>
+            <div id="go-guesser" style="display:none">
+              <p class="hint">Ты угадываешь.</p>
+              <div class="row">
+                <input type="number" id="go-guess" min="1" max="100" placeholder="Твой вариант">
+                <button class="btn" id="go-guess-btn">Отправить</button>
+              </div>
+            </div>
+            <div class="guess-log" id="go-log"></div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="go-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="go-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="go-chat-send">→</button>
+              </div>
+            </div>
+          </div>
+          <div id="go-finished" style="display:none">
+            <div class="online-box">
+              <div id="go-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div>
+              <button class="btn-ghost" id="go-leave" style="margin-top:16px">Выйти</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-snake"><div class="panel">
+        <h2>🐍 Змейка</h2><p class="hint">Стрелки, WASD, свайпы или D-pad.</p>
+        <div class="snake-wrap">
+          <canvas id="snake-canvas" width="400" height="400"></canvas>
+          <div class="snake-dpad" id="snake-dpad">
+            <button class="dpad-btn up" data-dir="up">▲</button>
+            <button class="dpad-btn left" data-dir="left">◀</button>
+            <button class="dpad-btn right" data-dir="right">▶</button>
+            <button class="dpad-btn down" data-dir="down">▼</button>
+          </div>
+          <div class="stats" id="snake-score">Счёт: 0</div>
+          <button class="btn" id="snake-restart">Заново</button>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-mafia"><div class="panel">
+        <h2>🕵️ Мафия</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mmode="solo">Соло (боты)</button>
+          <button class="mode-tab" data-mmode="online">Онлайн</button>
+        </div>
+        <div id="mafia-solo">
+          <div id="ms-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+          <div class="mafia-circle" id="ms-circle"></div>
+          <div id="ms-log" class="game-log"></div>
+          <div id="ms-actions" class="mafia-actions"></div>
+          <div style="text-align:center;margin-top:18px">
+            <button class="btn" id="ms-restart">Новая игра</button>
+          </div>
+        </div>
+        <div id="mafia-online" style="display:none">
+          <div id="mo-lobby"><div class="online-box">
+            <h3>Мафия с реальными людьми</h3>
+            <p>Нужно 4–8 игроков. Один из вас будет мафией.</p>
+            <button class="btn" id="mo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="mo-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="mo-join">Войти</button>
+            </div>
+            <p id="mo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="mo-room" style="display:none">
+            <div style="text-align:center;margin-bottom:14px">
+              <div class="room-code-display" style="font-size:1.8rem;padding:12px" id="mo-room-code">—</div>
+            </div>
+            <div id="mo-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+            <div class="mafia-circle" id="mo-circle"></div>
+            <div class="stats" id="mo-phase" style="margin:12px 0"></div>
+            <div id="mo-log" class="game-log"></div>
+            <div id="mo-actions" class="mafia-actions"></div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="mo-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="mo-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="mo-chat-send">→</button>
+              </div>
+            </div>
+            <div style="text-align:center;margin-top:18px">
+              <button class="btn-ghost" id="mo-leave">Выйти в лобби</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-zombie"><div class="panel">
+        <h2>🧟 Зомби-апокалипсис</h2>
+        <div id="z-plot">
+          <div class="plot">
+            <h3>📜 История</h3>
+            <p>Год 2047. Вирус <span class="emph">"X-9"</span> вырвался из лаборатории Project X. Города пали за 72 часа. Ты — единственный выживший из отряда «Феникс». Вакцина почти готова, но лаборатория в центре карантинной зоны.</p>
+            <p>Ты видишь их — <span class="emph">раненые круги</span>. Они тянутся к тебе, издают хрипы и рвутся вперёд. У тебя пистолет, немного патронов и ровно столько времени, сколько нужно, чтобы продержаться.</p>
+            <p>Пробейся через <span class="emph">5 волн</span>. Ни одна тварь не должна до тебя добраться. Удачи, солдат.</p>
+            <div style="text-align:center;margin-top:20px">
+              <button class="btn" id="z-start">🎮 Начать миссию</button>
+            </div>
+            <div style="margin-top:20px;text-align:center;color:#7a5a5a;font-size:.85rem">
+              Управление: WASD/стрелки/джойстик — движение, клик/тап/«🔥» — выстрел.
+            </div>
+          </div>
+        </div>
+        <div id="z-play" style="display:none">
+          <div class="z-hud">
+            <div>❤️ HP <span id="z-hp-num">100</span><div class="hpbar"><div class="hpfill" id="z-hp-fill" style="width:100%"></div></div></div>
+            <div>🌊 Волна <b id="z-wave">1/5</b></div>
+            <div>💀 Убито <b id="z-kills">0</b></div>
+          </div>
+          <div class="z-canvas-wrap" id="z-canvas-wrap">
+            <canvas id="zombie-canvas" width="720" height="480"></canvas>
+            <div class="v-joy" id="z-joy"><div class="v-joy-knob" id="z-joy-knob"></div></div>
+            <div class="v-fire" id="z-fire">🔥</div>
+          </div>
+          <div style="text-align:center;margin-top:16px">
+            <button class="btn-ghost" id="z-restart">Заново</button>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-roulette"><div class="panel">
+        <h2>🔫 Русская рулетка</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-rmode="solo">Соло</button>
+          <button class="mode-tab" data-rmode="online">Онлайн</button>
+        </div>
+        <div id="roulette-solo">
+          <p class="hint">Один патрон, шесть камор.</p>
+          <div class="roulette-cylinder" id="roulette-cylinder"></div>
+          <div class="roulette-status" id="roulette-status">Крутите барабан.</div>
+          <div class="row" style="justify-content:center">
+            <button class="btn" id="roulette-spin">Крутить</button>
+            <button class="btn" id="roulette-shoot" disabled>Выстрелить</button>
+          </div>
+        </div>
+        <div id="roulette-online" style="display:none">
+          <div id="r-lobby"><div class="online-box">
+            <h3>Играйте с другом</h3>
+            <button class="btn" id="r-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="r-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="r-join">Войти</button>
+            </div>
+            <p id="r-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="r-waiting" style="display:none">
+            <div class="online-box"><h3>Комната создана</h3><p>Код для друга:</p>
+              <div class="room-code-display" id="r-room-code">—</div>
+              <div class="waiting-note">⏳ Ждём соперника...</div>
+              <button class="btn-ghost" id="r-cancel" style="margin-top:16px">Отмена</button>
+            </div>
+          </div>
+          <div id="r-play" style="display:none">
+            <div style="text-align:center;margin-bottom:14px" id="r-turn-badge"></div>
+            <div class="roulette-cylinder" id="r-cylinder-online"></div>
+            <div class="roulette-status" id="r-status-online"></div>
+            <div class="row" style="justify-content:center">
+              <button class="btn" id="r-shoot-online" disabled>Выстрелить</button>
+            </div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="r-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="r-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="r-chat-send">→</button>
+              </div>
+            </div>
+          </div>
+          <div id="r-finished" style="display:none">
+            <div class="online-box">
+              <div id="r-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div>
+              <button class="btn-ghost" id="r-leave" style="margin-top:16px">Выйти</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-xo"><div class="panel">
+        <h2>❌⭕ Neon X-O</h2>
+        <div id="xo-lobby"><div class="online-box">
+          <h3>Крестики-нолики онлайн</h3>
+          <button class="btn" id="xo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+          <div class="row">
+            <input type="text" id="xo-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+            <button class="btn-ghost" id="xo-join">Войти</button>
+          </div>
+          <p id="xo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+        </div></div>
+        <div id="xo-waiting" style="display:none">
+          <div class="online-box"><h3>Комната создана</h3>
+            <div class="room-code-display" id="xo-room-code">—</div>
+            <div class="waiting-note">⏳ Ждём соперника...</div>
+            <button class="btn-ghost" id="xo-cancel" style="margin-top:16px">Отмена</button>
+          </div>
+        </div>
+        <div id="xo-play" style="display:none">
+          <div style="text-align:center;margin-bottom:14px" id="xo-turn-badge"></div>
+          <div class="xo-grid" id="xo-grid"></div>
+          <div id="xo-result" style="text-align:center;margin-top:20px;font-size:1.1rem;font-weight:700"></div>
+          <div class="chat-panel">
+            <div class="chat-messages" id="xo-chat-messages"></div>
+            <div class="chat-input-row">
+              <input type="text" id="xo-chat-input" placeholder="Сообщение...">
+              <button class="btn" id="xo-chat-send">→</button>
+            </div>
+          </div>
+          <div style="text-align:center;margin-top:20px">
+            <button class="btn-ghost" id="xo-leave">Выйти</button>
+          </div>
+        </div>
+      </div></div>
+
+    </div>
+  </main>
+  <footer>Project X Game ⚡</footer>
+</div>
+
+<script>
+/* ⚙️ FIREBASE CONFIG */
+const firebaseConfig = {
+  apiKey: "AIzaSyC004u-in29uFPGr1dr7dPqQDJobGwXfZ4",
+  authDomain: "project-x-game-b8c43.firebaseapp.com",
+  databaseURL: "https://project-x-game-b8c43-default-rtdb.firebaseio.com",
+  projectId: "project-x-game-b8c43",
+  storageBucket: "project-x-game-b8c43.firebasestorage.app",
+  messagingSenderId: "96076447047",
+  appId: "1:96076447047:web:b2a77f3a687a3119e52062"
+};
+
+const storage = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+/* ============================================================
+   === SETTINGS SYSTEM ===
+   ============================================================ */
+const SETTINGS_KEY = 'pxSettings_v3';
+const QUALITY_PRESETS = {
+  low:    { particles: 20, glow: false, blood: false, shake: false },
+  medium: { particles: 45, glow: true,  blood: true,  shake: false },
+  high:   { particles: 70, glow: true,  blood: true,  shake: true  }
+};
+const DEFAULT_SETTINGS = {
+  quality: 'high',
+  particles: 70,
+  glow: true,
+  anim: true,
+  blood: true,
+  shake: true,
+  touch: 'auto',
+  joySize: 120,
+  joyOpacity: 70,
+  joySide: 'left',
+  snakeInput: 'swipe'
+};
+let settings = { ...DEFAULT_SETTINGS };
+try {
+  const raw = storage.get(SETTINGS_KEY);
+  if (raw) settings = { ...settings, ...JSON.parse(raw) };
+} catch(e){}
+
+function saveSettings(){ storage.set(SETTINGS_KEY, JSON.stringify(settings)); }
+function isTouchDevice(){ return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0); }
+function shouldShowTouch(){
+  if (settings.touch === 'always') return true;
+  if (settings.touch === 'off') return false;
+  return isTouchDevice();
+}
+function applySettings(){
+  document.body.classList.toggle('no-glow', !settings.glow);
+  document.body.classList.toggle('no-anim', !settings.anim);
+  resetParticles();
+  updateTouchUI();
+}
+function updateTouchUI(){
+  const show = shouldShowTouch();
+  const joy = document.getElementById('z-joy');
+  const fire = document.getElementById('z-fire');
+  const wrap = document.getElementById('z-canvas-wrap');
+  if (joy && fire && wrap){
+    joy.classList.toggle('active', show);
+    fire.classList.toggle('active', show);
+    // позиционирование
+    const size = settings.joySize;
+    joy.style.width = size + 'px';
+    joy.style.height = size + 'px';
+    joy.style.opacity = settings.joyOpacity / 100;
+    fire.style.width = (size * 0.65) + 'px';
+    fire.style.height = (size * 0.65) + 'px';
+    if (settings.joySide === 'left'){
+      joy.style.left = '16px'; joy.style.right = 'auto';
+      fire.style.right = '16px'; fire.style.left = 'auto';
+    } else {
+      joy.style.right = '16px'; joy.style.left = 'auto';
+      fire.style.left = '16px'; fire.style.right = 'auto';
+    }
+    joy.style.bottom = '20px';
+    fire.style.bottom = '20px';
+  }
+  // D-pad для змейки
+  const dpad = document.getElementById('snake-dpad');
+  if (dpad){
+    dpad.classList.toggle('active', settings.snakeInput === 'dpad' && show);
+  }
+}
+
+/* === UI настроек === */
+document.getElementById('settings-open').onclick = () => {
+  document.getElementById('settings-overlay').classList.add('active');
+  syncSettingsUI();
+  if (zombieGame) zombieGame.pause();
+};
+document.getElementById('settings-close').onclick = () => {
+  document.getElementById('settings-overlay').classList.remove('active');
+  if (zombieGame) zombieGame.resume();
+};
+document.getElementById('settings-overlay').onclick = (e) => {
+  if (e.target.id === 'settings-overlay'){
+    document.getElementById('settings-overlay').classList.remove('active');
+    if (zombieGame) zombieGame.resume();
+  }
+};
+document.querySelectorAll('[data-stab]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-stab]').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.settings-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('pane-' + tab.dataset.stab).classList.add('active');
+  };
+});
+
+function syncSettingsUI(){
+  // Quality
+  document.querySelectorAll('[data-q]').forEach(b => {
+    b.classList.toggle('active', b.dataset.q === settings.quality);
+    b.onclick = () => {
+      settings.quality = b.dataset.q;
+      const preset = QUALITY_PRESETS[settings.quality];
+      settings.particles = preset.particles;
+      settings.glow = preset.glow;
+      settings.blood = preset.blood;
+      settings.shake = preset.shake;
+      saveSettings();
+      applySettings();
+      syncSettingsUI();
+    };
+  });
+  // Toggles
+  bindToggle('set-glow', 'glow');
+  bindToggle('set-anim', 'anim');
+  bindToggle('set-blood', 'blood');
+  bindToggle('set-shake', 'shake');
+  // Ranges
+  bindRange('set-particles', 'particles', 'set-particles-val');
+  bindRange('set-joysize', 'joySize', 'set-joysize-val');
+  bindRange('set-joyopacity', 'joyOpacity', 'set-joyopacity-val');
+  // Selects
+  bindSelect('set-touch', 'touch');
+  bindSelect('set-joyside', 'joySide');
+  bindSelect('set-snakeinput', 'snakeInput');
+}
+function bindToggle(id, key){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('on', !!settings[key]);
+  el.onclick = () => {
+    settings[key] = !settings[key];
+    el.classList.toggle('on', settings[key]);
+    saveSettings();
+    applySettings();
+  };
+}
+function bindRange(id, key, valId){
+  const el = document.getElementById(id);
+  const val = document.getElementById(valId);
+  if (!el || !val) return;
+  el.value = settings[key];
+  val.textContent = settings[key];
+  el.oninput = () => {
+    settings[key] = parseInt(el.value, 10);
+    val.textContent = settings[key];
+    saveSettings();
+    if (key === 'particles') resetParticles();
+    else if (key === 'joySize' || key === 'joyOpacity') updateTouchUI();
+  };
+}
+function bindSelect(id, key){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = settings[key];
+  el.onchange = () => {
+    settings[key] = el.value;
+    saveSettings();
+    applySettings();
+  };
+}
+
+/* ============================================================
+   БАЗОВЫЕ УТИЛИТЫ
+   ============================================================ */
+let FB = null;
+async function initFB() {
+  if (FB) return FB;
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('PASTE')) {
+    throw new Error('Firebase не настроен. Замените firebaseConfig своими значениями.');
+  }
+  const [appMod, dbMod, authMod] = await Promise.all([
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")
+  ]);
+  const app = appMod.initializeApp(firebaseConfig);
+  const db = dbMod.getDatabase(app);
+  const auth = authMod.getAuth(app);
+  if (!auth.currentUser) {
+    await new Promise((res, rej) => {
+      const unsub = authMod.onAuthStateChanged(auth, u => { if (u) { unsub(); res(); } });
+      authMod.signInAnonymously(auth).catch(rej);
+    });
+  }
+  FB = { db, uid: auth.currentUser.uid,
+    ref: (p) => dbMod.ref(db, p), set: dbMod.set, get: dbMod.get, push: dbMod.push,
+    onValue: dbMod.onValue, runTransaction: dbMod.runTransaction };
+  return FB;
+}
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* === Background === */
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+function resizeBg(){ W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+resizeBg(); addEventListener('resize', resizeBg);
+function resetParticles(){
+  const count = settings.particles;
+  particles = [];
+  for (let i = 0; i < count; i++) particles.push({
+    x: Math.random()*W, y: Math.random()*H,
+    vx: (Math.random()-.5)*.45, vy: (Math.random()-.5)*.45,
+    r: Math.random()*1.8+.8,
+    hue: Math.random() < .5 ? 0 : 15 + Math.random()*10
+  });
+}
+resetParticles();
+(function bgLoop(){
+  ctx.clearRect(0,0,W,H);
+  for (const p of particles){
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0 || p.x > W) p.vx *= -1;
+    if (p.y < 0 || p.y > H) p.vy *= -1;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle = `hsla(${p.hue},90%,65%,.85)`; ctx.fill();
+  }
+  if (settings.glow){
+    for (let i = 0; i < particles.length; i++) for (let j = i+1; j < particles.length; j++){
+      const a = particles[i], b = particles[j];
+      const dx = a.x-b.x, dy = a.y-b.y, d2 = dx*dx+dy*dy;
+      if (d2 < 16900){
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle = `rgba(220,60,60,${(1-Math.sqrt(d2)/130)*.25})`; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(bgLoop);
+})();
+
+/* === NAV === */
+const menu = document.getElementById('menu');
+const gameScreen = document.getElementById('game-screen');
+const allGames = document.querySelectorAll('.game');
+let currentGame = null;
+let snakeInterval = null, reactionTimer = null;
+let reactionState = 'idle', reactionStart = 0;
+let reactionBest = (() => { const n = parseInt(storage.get('pxReactionBest'),10); return isNaN(n) ? null : n; })();
+let aimToken = 0, aimRaf = null;
+
+function cleanup(){
+  if (snakeInterval){ clearInterval(snakeInterval); snakeInterval = null; }
+  if (reactionTimer){ clearTimeout(reactionTimer); reactionTimer = null; }
+  reactionState = 'idle';
+  aimToken++;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  if (zombieGame){ zombieGame.stop(); zombieGame = null; }
+  cleanupOnline('r'); cleanupOnline('go'); cleanupOnline('mo'); cleanupOnline('xo');
+}
+function cleanupOnline(prefix){
+  const s = window['_' + prefix + 'Online'];
+  if (s && s.unsub){ try { s.unsub(); } catch(e){} }
+  if (s && s.chatUnsub){ try { s.chatUnsub(); } catch(e){} }
+  window['_' + prefix + 'Online'] = null;
+}
+function openGame(name){
+  cleanup();
+  menu.classList.remove('active');
+  gameScreen.classList.add('active');
+  allGames.forEach(g => g.classList.toggle('active', g.id === 'g-' + name));
+  currentGame = name;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  try {
+    if (name === 'reaction') initReaction();
+    else if (name === 'memory') initMemory();
+    else if (name === 'aim') initAimIdle();
+    else if (name === 'guess') initGuess();
+    else if (name === 'snake') initSnake();
+    else if (name === 'mafia') initMafia();
+    else if (name === 'zombie') initZombie();
+    else if (name === 'roulette') initRoulette();
+    else if (name === 'xo') initXO();
+  } catch(e){ console.error(e); }
+}
+function closeGame(){
+  cleanup();
+  gameScreen.classList.remove('active');
+  menu.classList.add('active');
+  currentGame = null;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+  card.addEventListener('click', () => openGame(card.dataset.game));
+});
+document.getElementById('back-btn').addEventListener('click', closeGame);
+
+/* === REACTION === */
+const reactionBox = document.getElementById('reaction-box');
+const reactionBestEl = document.getElementById('reaction-best');
+function initReaction(){
+  reactionBestEl.textContent = reactionBest ? reactionBest + ' мс' : '—';
+  resetReaction();
+}
+function resetReaction(){
+  if (reactionTimer){ clearTimeout(reactionTimer); reactionTimer = null; }
+  reactionState = 'idle';
+  reactionBox.className = 'reaction-box';
+  reactionBox.textContent = 'Нажми, чтобы начать';
+}
+reactionBox.addEventListener('click', () => {
+  if (currentGame !== 'reaction') return;
+  if (reactionState === 'idle'){
+    reactionState = 'waiting'; reactionBox.className = 'reaction-box waiting';
+    reactionBox.textContent = 'Жди...';
+    reactionTimer = setTimeout(() => {
+      reactionState = 'ready'; reactionBox.className = 'reaction-box ready';
+      reactionBox.textContent = 'ЖМИ!'; reactionStart = performance.now();
+    }, 1200 + Math.random()*2600);
+  } else if (reactionState === 'waiting'){
+    clearTimeout(reactionTimer); reactionTimer = null;
+    reactionState = 'idle'; reactionBox.className = 'reaction-box early';
+    reactionBox.textContent = 'Слишком рано!';
+    setTimeout(() => { if (reactionState === 'idle') resetReaction(); }, 1200);
+  } else if (reactionState === 'ready'){
+    const t = Math.round(performance.now() - reactionStart);
+    reactionState = 'done'; reactionBox.className = 'reaction-box';
+    if (reactionBest === null || t < reactionBest){
+      reactionBest = t; storage.set('pxReactionBest', t);
+      reactionBox.textContent = t + ' мс 🔥 РЕКОРД!';
+    } else reactionBox.textContent = t + ' мс';
+    reactionBestEl.textContent = reactionBest + ' мс';
+    setTimeout(() => { if (reactionState === 'done') resetReaction(); }, 1600);
+  } else if (reactionState === 'done') resetReaction();
+});
+
+/* === MEMORY === */
+const memGrid = document.getElementById('mem-grid');
+const memInfo = document.getElementById('mem-info');
+function initMemory(){
+  const emojis = ['🍕','🚀','🎸','🐉','💎','🌈','⚡','🔥'];
+  const deck = [...emojis, ...emojis].sort(() => Math.random()-.5);
+  let flipped = [], lock = false, matched = 0, moves = 0;
+  memGrid.innerHTML = ''; memInfo.textContent = 'Ходы: 0';
+  deck.forEach(emo => {
+    const card = document.createElement('div');
+    card.className = 'mem-card'; card.dataset.emo = emo;
+    card.innerHTML = '<div class="mem-inner"><div class="mem-face mem-front">?</div><div class="mem-face mem-back">' + emo + '</div></div>';
+    card.addEventListener('click', () => {
+      if (lock || card.classList.contains('flipped')) return;
+      card.classList.add('flipped'); flipped.push(card);
+      if (flipped.length === 2){
+        moves++; memInfo.textContent = 'Ходы: ' + moves;
+        if (flipped[0].dataset.emo === flipped[1].dataset.emo){
+          matched++; flipped = [];
+          if (matched === emojis.length) memInfo.innerHTML = '🎉 Победа! Ходов: <b>' + moves + '</b>';
+        } else {
+          lock = true; const pair = flipped;
+          setTimeout(() => { pair.forEach(c => c.classList.remove('flipped')); flipped = []; lock = false; }, 780);
+        }
+      }
+    });
+    memGrid.appendChild(card);
+  });
+}
+
+/* === AIM === */
+const aimArea = document.getElementById('aim-area');
+const aimInfo = document.getElementById('aim-info');
+const TOTAL_TARGETS = 20;
+function initAimIdle(){
+  aimToken++;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  aimArea.innerHTML = '<span style="color:#7a4a4a">Нажми «Старт»</span>';
+  aimInfo.textContent = 'Готов?';
+}
+function startAim(){
+  aimToken++; const token = aimToken;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  aimArea.innerHTML = '';
+  let remaining = TOTAL_TARGETS, startTime = null, hits = 0;
+  const w = aimArea.clientWidth, h = aimArea.clientHeight;
+  let target = null, tx = 0, ty = 0, vx = 0, vy = 0;
+  function spawn(){
+    if (token !== aimToken) return;
+    if (remaining <= 0){
+      const total = startTime ? ((performance.now()-startTime)/1000).toFixed(2) : '—';
+      aimArea.innerHTML = '<div style="text-align:center"><div style="font-size:2rem;margin-bottom:10px">🎉</div><div>Время: <b style="color:#f87171">' + total + ' с</b></div></div>';
+      aimInfo.textContent = 'Готово!'; return;
+    }
+    const speed = 1.0 + hits * 0.45;
+    const size = Math.max(28, 52 - hits * 1.6);
+    tx = Math.random() * (w - size); ty = Math.random() * (h - size);
+    const angle = Math.random() * Math.PI * 2;
+    vx = Math.cos(angle) * speed; vy = Math.sin(angle) * speed;
+    target = document.createElement('div');
+    target.className = 'target';
+    target.style.width = size + 'px'; target.style.height = size + 'px';
+    target.style.left = tx + 'px'; target.style.top = ty + 'px';
+    const hit = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (startTime === null) startTime = performance.now();
+      remaining--; hits++; aimInfo.textContent = 'Осталось: ' + remaining;
+      if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+      target.remove(); target = null; spawn();
+    };
+    target.addEventListener('click', hit);
+    target.addEventListener('touchstart', hit, {passive:false});
+    aimArea.appendChild(target); moveLoop();
+  }
+  function moveLoop(){
+    if (token !== aimToken || !target) return;
+    const size = target.offsetWidth;
+    tx += vx; ty += vy;
+    if (tx < 0){ tx = 0; vx = Math.abs(vx); }
+    if (tx > w - size){ tx = w - size; vx = -Math.abs(vx); }
+    if (ty < 0){ ty = 0; vy = Math.abs(vy); }
+    if (ty > h - size){ ty = h - size; vy = -Math.abs(vy); }
+    target.style.left = tx + 'px'; target.style.top = ty + 'px';
+    aimRaf = requestAnimationFrame(moveLoop);
+  }
+  spawn();
+}
+document.getElementById('aim-start').addEventListener('click', startAim);
+
+/* === GUESS solo === */
+const guessInput = document.getElementById('guess-input');
+const guessLog = document.getElementById('guess-log');
+const guessStats = document.getElementById('guess-stats');
+let guessTarget = 0, guessAttempts = 0;
+function initGuess(){
+  document.querySelectorAll('[data-gmode]').forEach(t => t.classList.toggle('active', t.dataset.gmode === 'solo'));
+  document.getElementById('guess-solo').style.display = '';
+  document.getElementById('guess-online').style.display = 'none';
+  document.querySelectorAll('[data-gmode]').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('[data-gmode]').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('guess-solo').style.display = tab.dataset.gmode === 'solo' ? '' : 'none';
+      document.getElementById('guess-online').style.display = tab.dataset.gmode === 'online' ? '' : 'none';
+      if (tab.dataset.gmode === 'online') showGoScreen('lobby');
+    };
+  });
+  initGuessSolo();
+  document.getElementById('go-create').onclick = createGoRoom;
+  document.getElementById('go-join').onclick = () => { const c = document.getElementById('go-code-input').value.trim(); if (c) joinGoRoom(c); };
+  document.getElementById('go-cancel').onclick = () => leaveGoRoom();
+  document.getElementById('go-leave').onclick = () => leaveGoRoom();
+  document.getElementById('go-set').onclick = setGoNumber;
+  document.getElementById('go-guess-btn').onclick = submitGoGuess;
+  document.getElementById('go-chat-send').onclick = () => sendChatTo('go');
+  document.getElementById('go-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('go'); };
+}
+function initGuessSolo(){
+  guessTarget = Math.floor(Math.random()*100)+1;
+  guessAttempts = 0; guessLog.innerHTML = '';
+  guessStats.textContent = 'Попытки: 0';
+  guessInput.value = ''; guessInput.disabled = false;
+  setTimeout(() => guessInput.focus(), 50);
+}
+function makeGuess(){
+  if (currentGame !== 'guess' || guessInput.disabled) return;
+  const val = parseInt(guessInput.value, 10);
+  if (isNaN(val) || val < 1 || val > 100){ guessStats.textContent = 'Введи 1–100'; return; }
+  guessAttempts++; guessStats.textContent = 'Попытки: ' + guessAttempts;
+  const d = document.createElement('div');
+  if (val === guessTarget){
+    d.className = 'win'; d.textContent = '🎉 Верно! Это ' + guessTarget + '. Попыток: ' + guessAttempts;
+    guessStats.innerHTML = 'Победа за <b>' + guessAttempts + '</b>!';
+    guessInput.disabled = true; guessLog.prepend(d); return;
+  }
+  if (val > guessTarget){ d.className = 'hi'; d.textContent = val + ' — много ↓'; }
+  else { d.className = 'lo'; d.textContent = val + ' — мало ↑'; }
+  guessLog.prepend(d); guessInput.value = ''; guessInput.focus();
+}
+document.getElementById('guess-btn').addEventListener('click', makeGuess);
+guessInput.addEventListener('keydown', e => { if (e.key === 'Enter') makeGuess(); });
+
+/* === SNAKE === */
+const SNAKE_SIZE = 20;
+const snakeCanvas = document.getElementById('snake-canvas');
+const snakeCtx = snakeCanvas.getContext('2d');
+const snakeScoreEl = document.getElementById('snake-score');
+let snakeObj = null, snakeNextDir = {x:1,y:0};
+let foodPulse = 0;
+function snakeFood(snake){
+  let f;
+  do { f = { x: Math.floor(Math.random()*(snakeCanvas.width/SNAKE_SIZE)), y: Math.floor(Math.random()*(snakeCanvas.height/SNAKE_SIZE)) }; }
+  while (snake.some(s => s.x === f.x && s.y === f.y));
+  return f;
+}
+function drawSnake(g){
+  const c = snakeCtx;
+  const cols = snakeCanvas.width/SNAKE_SIZE, rows = snakeCanvas.height/SNAKE_SIZE;
+  c.fillStyle = '#0a0408'; c.fillRect(0,0,snakeCanvas.width,snake
