@@ -1,0 +1,2551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Project X Game</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--violet:#ef4444;--cyan:#f87171;--pink:#b91c1c;--amber:#fbbf24;--green:#10b981;
+    --glass:rgba(220,38,38,.05);--stroke:rgba(220,38,38,.18)}
+  html,body{height:100%}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#050204;color:#f5e5e5;
+    min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  #bg{position:fixed;inset:0;z-index:0;opacity:.85}
+  .glow{position:fixed;border-radius:50%;filter:blur(120px);z-index:0;pointer-events:none;animation:float 18s ease-in-out infinite}
+  .glow.g1{width:520px;height:520px;background:#7f1d1d;top:-180px;left:-140px;opacity:.6}
+  .glow.g2{width:480px;height:480px;background:#450a0a;bottom:-200px;right:-140px;opacity:.7;animation-delay:-6s}
+  .glow.g3{width:400px;height:400px;background:#dc2626;top:40%;left:55%;opacity:.28;animation-delay:-12s}
+  @keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(60px,-50px) scale(1.15)}66%{transform:translate(-50px,40px) scale(.92)}}
+  .app{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:20px 20px 70px}
+  header{text-align:center;padding:48px 0 26px}
+  .badge{display:inline-block;font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;
+    padding:7px 16px;border-radius:100px;border:1px solid var(--stroke);background:var(--glass);
+    backdrop-filter:blur(12px);color:#fca5a5;margin-bottom:20px;animation:pulseBadge 3s ease-in-out infinite}
+  @keyframes pulseBadge{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{box-shadow:0 0 26px 0 rgba(220,38,38,.4)}}
+  h1{font-size:clamp(2.2rem,7vw,4.4rem);font-weight:900;letter-spacing:-3px;line-height:1;
+    background:linear-gradient(90deg,#dc2626,#f87171,#991b1b,#dc2626);background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shimmer 7s linear infinite;padding-bottom:6px}
+  @keyframes shimmer{to{background-position:300% 0}}
+  header p{color:#a08a8a;margin-top:14px;font-size:1.02rem}
+  .screen{display:none;animation:fadeUp .5s cubic-bezier(.2,.8,.2,1)}
+  .screen.active{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px;margin-top:20px}
+  .card{position:relative;background:var(--glass);border:1px solid var(--stroke);border-radius:22px;
+    padding:26px 24px;cursor:pointer;overflow:hidden;backdrop-filter:blur(14px);
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .35s}
+  .card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .35s;
+    background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),rgba(220,38,38,.25),transparent 45%)}
+  .card:hover::before{opacity:1}
+  .card:hover{transform:translateY(-9px) scale(1.015);border-color:rgba(220,38,38,.6);box-shadow:0 26px 70px -24px rgba(220,38,38,.85)}
+  .card .ico{font-size:2.5rem;display:block;margin-bottom:14px;transition:transform .35s}
+  .card:hover .ico{transform:scale(1.18) rotate(-6deg)}
+  .card h3{font-size:1.18rem;margin-bottom:8px;font-weight:700}
+  .card p{color:#a08a8a;font-size:.9rem;line-height:1.5}
+  .online-tag{position:absolute;top:18px;right:18px;font-size:.65rem;letter-spacing:.15em;
+    padding:3px 9px;border-radius:100px;background:rgba(220,38,38,.18);
+    border:1px solid rgba(220,38,38,.5);color:#fca5a5;font-weight:700}
+  .back{display:inline-flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--stroke);
+    color:#e8c5c5;padding:11px 20px;border-radius:100px;cursor:pointer;font-size:.9rem;
+    backdrop-filter:blur(12px);transition:.28s;margin-bottom:20px;font-family:inherit}
+  .back:hover{background:rgba(220,38,38,.15);transform:translateX(-4px);color:#fff}
+  .game{display:none}.game.active{display:block;animation:fadeUp .45s}
+  .panel{background:var(--glass);border:1px solid var(--stroke);border-radius:26px;padding:28px;
+    backdrop-filter:blur(16px);box-shadow:0 30px 90px -40px rgba(120,10,10,.9)}
+  .panel h2{font-size:1.6rem;margin-bottom:8px;letter-spacing:-.5px;color:#fca5a5}
+  .hint{color:#a08a8a;font-size:.92rem;margin-bottom:22px;line-height:1.5}
+  .stats{margin-top:18px;text-align:center;color:#b08a8a;font-size:.95rem}
+  .stats b{color:var(--cyan);font-size:1.1rem}
+  .reaction-box{height:250px;border-radius:22px;display:flex;align-items:center;justify-content:center;
+    font-size:1.35rem;font-weight:800;cursor:pointer;user-select:none;text-align:center;padding:20px;
+    background:linear-gradient(135deg,#1a0505,#2a0808);border:2px solid rgba(220,38,38,.3);transition:all .18s;color:#fca5a5}
+  .reaction-box.waiting{background:linear-gradient(135deg,#450a0a,#7f1d1d);border-color:#dc2626;color:#fca5a5}
+  .reaction-box.ready{background:linear-gradient(135deg,#065f46,#022c22);border-color:#10b981;box-shadow:0 0 70px rgba(16,185,129,.6);color:#6ee7b7}
+  .reaction-box.early{background:linear-gradient(135deg,#78350f,#451a03);border-color:#f59e0b;color:#fde68a}
+  .mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:430px;margin:0 auto}
+  .mem-card{aspect-ratio:1;cursor:pointer;position:relative;perspective:800px}
+  .mem-inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .mem-card.flipped .mem-inner{transform:rotateY(180deg)}
+  .mem-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:15px;
+    display:flex;align-items:center;justify-content:center;font-size:1.9rem;border:1px solid var(--stroke)}
+  .mem-front{background:linear-gradient(135deg,#450a0a,#1c0404);color:#f87171;font-weight:800;font-size:1.4rem}
+  .mem-card:hover .mem-front{border-color:rgba(220,38,38,.5)}
+  .mem-back{background:rgba(220,38,38,.1);transform:rotateY(180deg)}
+  .aim-area{position:relative;height:380px;border-radius:20px;overflow:hidden;
+    background:radial-gradient(circle at 50% 50%,rgba(220,38,38,.16),rgba(0,0,0,.4));
+    border:1px solid var(--stroke);display:flex;align-items:center;justify-content:center;cursor:crosshair}
+  .target{position:absolute;border-radius:50%;cursor:pointer;
+    background:radial-gradient(circle at 34% 32%,#fecaca,#ef4444 45%,#7f1d1d);
+    box-shadow:0 0 24px rgba(239,68,68,.85);will-change:transform,left,top}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=text],input[type=number]{flex:1;min-width:150px;background:rgba(220,38,38,.06);
+    border:1px solid var(--stroke);border-radius:14px;padding:14px 18px;color:#fff;font-size:1rem;
+    font-family:inherit;outline:none;transition:.25s}
+  input:focus{border-color:var(--violet);box-shadow:0 0 0 4px rgba(220,38,38,.18)}
+  .btn{background:linear-gradient(135deg,#991b1b,#dc2626);border:none;color:#fff;padding:14px 26px;
+    border-radius:14px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.28s;
+    box-shadow:0 10px 30px -12px rgba(220,38,38,.9)}
+  .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.15);box-shadow:0 16px 40px -12px rgba(220,38,38,1)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-ghost{background:rgba(220,38,38,.08);border:1px solid var(--stroke);color:#f5e5e5;
+    padding:14px 26px;border-radius:14px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.28s}
+  .btn-ghost:hover{background:rgba(220,38,38,.2)}
+  .game-log{margin-top:16px;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto}
+  .game-log div{padding:11px 16px;border-radius:12px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);font-size:.9rem;animation:fadeUp .3s;line-height:1.45}
+  .game-log .danger{border-color:rgba(239,68,68,.6);color:#fca5a5;background:rgba(239,68,68,.1)}
+  .game-log .good{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.08)}
+  .game-log .info{border-color:rgba(251,191,36,.4);color:#fde68a}
+  .mafia-circle{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:24px auto;
+    background:radial-gradient(circle,rgba(220,38,38,.15),transparent 70%);border-radius:50%}
+  .seat{position:absolute;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:.75rem;font-weight:700;text-align:center;
+    background:rgba(220,38,38,.08);border:2px solid rgba(220,38,38,.3);
+    color:#e0c0c0;transition:all .4s cubic-bezier(.2,.8,.2,1);transform:translate(-50%,-50%)}
+  .seat.you{border-color:var(--violet);box-shadow:0 0 20px rgba(220,38,38,.6);color:#fff}
+  .seat.dead{background:rgba(60,50,50,.5);border-color:rgba(100,80,80,.4);color:rgba(140,120,120,.6);opacity:.55}
+  .seat.mafia-win{border-color:#ef4444;box-shadow:0 0 30px 4px rgba(239,68,68,.8);background:rgba(239,68,68,.2);color:#fff}
+  .seat.civ-win{border-color:#10b981;box-shadow:0 0 30px 4px rgba(16,185,129,.8);background:rgba(16,185,129,.18);color:#fff}
+  .seat .role-label{font-size:.55rem;opacity:.85;margin-top:2px;letter-spacing:.05em}
+  .mafia-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .mafia-btn{flex:1;min-width:130px;padding:13px 18px;border-radius:12px;border:1px solid var(--stroke);
+    background:rgba(220,38,38,.07);color:#f5e5e5;font-family:inherit;font-size:.9rem;font-weight:600;
+    cursor:pointer;transition:.25s}
+  .mafia-btn:hover:not(:disabled){background:rgba(220,38,38,.22);border-color:rgba(220,38,38,.5)}
+  .mafia-btn:disabled{opacity:.35;cursor:not-allowed}
+  .z-canvas-wrap{position:relative;max-width:720px;margin:0 auto}
+  #zombie-canvas{width:100%;aspect-ratio:3/2;border-radius:18px;
+    border:1px solid var(--stroke);box-shadow:0 0 60px -18px rgba(220,38,38,.8);display:block;background:#0a0404;touch-action:none}
+  .z-hud{display:flex;justify-content:space-between;max-width:720px;margin:0 auto 12px;
+    padding:12px 16px;background:rgba(220,38,38,.07);border:1px solid var(--stroke);border-radius:12px;font-size:.9rem;flex-wrap:wrap;gap:8px}
+  .z-hud b{color:var(--cyan)}
+  .z-hud .hpbar{width:120px;height:10px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;margin-left:8px;display:inline-block;vertical-align:middle}
+  .z-hud .hpfill{height:100%;background:linear-gradient(90deg,#991b1b,#ef4444);transition:width .2s}
+  .plot{max-width:600px;margin:0 auto;padding:30px 26px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);border-radius:20px;line-height:1.7;color:#e8c5c5}
+  .plot h3{color:#fca5a5;margin-bottom:14px;font-size:1.3rem}
+  .plot p{margin-bottom:12px}
+  .plot .emph{color:#fbbf24;font-weight:700}
+  .chat-panel{margin-top:20px;border:1px solid var(--stroke);border-radius:16px;overflow:hidden;
+    background:rgba(20,0,0,.5)}
+  .chat-messages{height:160px;overflow-y:auto;padding:12px;font-size:.85rem;line-height:1.5;
+    display:flex;flex-direction:column;gap:6px}
+  .chat-msg{color:#e8c5c5}
+  .chat-msg b{color:#fca5a5}
+  .chat-input-row{display:flex;gap:8px;padding:8px;border-top:1px solid var(--stroke)}
+  .chat-input-row input{flex:1;padding:10px 14px;border-radius:10px;font-size:.9rem;min-width:0}
+  .chat-input-row button{padding:10px 18px;border-radius:10px;font-size:.9rem}
+  .room-code-display{font-size:2.6rem;font-weight:900;letter-spacing:.4em;color:var(--violet);
+    text-align:center;padding:20px;background:rgba(220,38,38,.1);border-radius:16px;
+    border:1px dashed rgba(220,38,38,.5);margin:16px 0;animation:pulseCode 2s ease-in-out infinite}
+  @keyframes pulseCode{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{box-shadow:0 0 30px 0 rgba(220,38,38,.5)}}
+  .waiting-note{color:#fca5a5;font-size:.92rem;animation:pulseBadge 2s ease-in-out infinite;text-align:center;padding:14px}
+  .online-box{text-align:center;padding:8px 0}
+  .online-box h3{font-size:1.15rem;margin-bottom:10px;color:#fca5a5}
+  .online-box p{color:#a08a8a;font-size:.9rem;margin-bottom:16px;line-height:1.5}
+  .online-status-badge{display:inline-block;padding:6px 14px;border-radius:100px;font-size:.8rem;
+    font-weight:700;letter-spacing:.05em;margin-bottom:14px}
+  .online-status-badge.your-turn{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
+  .online-status-badge.opp-turn{background:rgba(120,100,100,.15);color:#a08a8a;border:1px solid rgba(120,100,100,.3)}
+  .online-status-badge.win{background:rgba(251,191,36,.15);color:#fde68a;border:1px solid rgba(251,191,36,.4)}
+  .online-status-badge.lose{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.5)}
+  .mode-tabs{display:flex;gap:8px;margin-bottom:20px;justify-content:center}
+  .mode-tab{padding:10px 22px;border-radius:100px;border:1px solid var(--stroke);background:rgba(220,38,38,.05);
+    color:#e8c5c5;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:600;transition:.25s}
+  .mode-tab:hover{background:rgba(220,38,38,.15)}
+  .mode-tab.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border-color:transparent;
+    box-shadow:0 8px 24px -10px rgba(220,38,38,.9)}
+  .xo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:20px auto;aspect-ratio:1}
+  .xo-cell{background:rgba(220,38,38,.05);border:1px solid var(--stroke);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;font-size:3rem;font-weight:900;cursor:pointer;
+    transition:.25s;user-select:none;color:#f87171}
+  .xo-cell:hover:not(.taken){background:rgba(220,38,38,.15);border-color:rgba(220,38,38,.5)}
+  .xo-cell.taken{cursor:default}
+  .xo-cell.x{color:#f87171;text-shadow:0 0 20px rgba(248,113,113,.8)}
+  .xo-cell.o{color:#fbbf24;text-shadow:0 0 20px rgba(251,191,36,.8)}
+  .xo-cell.win{background:rgba(16,185,129,.2);border-color:#10b981;animation:pulseBadge 1.2s ease-in-out infinite}
+  .roulette-cylinder{display:flex;justify-content:center;gap:10px;margin:22px 0;flex-wrap:wrap}
+  .chamber{width:52px;height:52px;border-radius:50%;border:2px solid rgba(220,38,38,.3);
+    background:rgba(220,38,38,.06);display:flex;align-items:center;justify-content:center;font-size:1.2rem;transition:.3s;color:#e8c5c5}
+  .chamber.fired{border-color:rgba(239,68,68,.8);background:rgba(239,68,68,.18);color:#fca5a5}
+  .chamber.bullet{border-color:#f87171;box-shadow:0 0 22px rgba(248,113,113,.8);background:rgba(239,68,68,.25);color:#fff}
+  .roulette-status{text-align:center;font-size:1.15rem;font-weight:700;margin:12px 0;min-height:32px;color:#fca5a5}
+  .snake-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;position:relative}
+  #snake-canvas{border-radius:18px;border:1px solid var(--stroke);box-shadow:0 0 60px -18px rgba(220,38,38,.9);max-width:100%;touch-action:none}
+  .guess-log{margin-top:18px;display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto}
+  .guess-log div{padding:11px 16px;border-radius:12px;background:rgba(220,38,38,.05);
+    border:1px solid var(--stroke);font-size:.92rem;animation:fadeUp .3s}
+  .guess-log .hi{border-color:rgba(239,68,68,.5);color:#fca5a5}
+  .guess-log .lo{border-color:rgba(251,191,36,.5);color:#fde68a}
+  .guess-log .win{border-color:rgba(16,185,129,.6);color:#6ee7b7;background:rgba(16,185,129,.12)}
+  footer{text-align:center;color:#6a4a4a;font-size:.82rem;margin-top:50px}
+  ::-webkit-scrollbar{width:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(220,38,38,.4);border-radius:8px}
+</style>
+
+<!-- ENHANCED UI v2 (можно удалить для отката) -->
+<style id="enhanced-ui">
+  body::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.035;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/></svg>")}
+  h1{text-shadow:0 4px 30px rgba(220,38,38,.4);filter:drop-shadow(0 0 40px rgba(220,38,38,.35))}
+  header{position:relative}
+  header::before,header::after{content:'';position:absolute;top:42%;width:14%;max-width:110px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(248,113,113,.55));pointer-events:none}
+  header::before{right:58%}header::after{left:58%;transform:scaleX(-1)}
+  .card{background:linear-gradient(145deg,rgba(220,38,38,.08),rgba(120,10,10,.02) 60%,rgba(220,38,38,.04));
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -1px 0 rgba(0,0,0,.55) inset,0 22px 44px -22px rgba(0,0,0,.9),0 0 0 1px rgba(220,38,38,.08);isolation:isolate}
+  .card::after{content:'';position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0deg,rgba(248,113,113,.18) 60deg,transparent 130deg);
+    opacity:0;transition:opacity .5s;animation:cardSpin 6s linear infinite paused;pointer-events:none;z-index:-1}
+  .card:hover::after{opacity:1;animation-play-state:running}
+  @keyframes cardSpin{to{transform:rotate(360deg)}}
+  .cards .card{animation:cardIn .65s cubic-bezier(.2,.8,.2,1) backwards}
+  .cards .card:nth-child(1){animation-delay:0s}.cards .card:nth-child(2){animation-delay:.05s}
+  .cards .card:nth-child(3){animation-delay:.1s}.cards .card:nth-child(4){animation-delay:.15s}
+  .cards .card:nth-child(5){animation-delay:.2s}.cards .card:nth-child(6){animation-delay:.25s}
+  .cards .card:nth-child(7){animation-delay:.3s}.cards .card:nth-child(8){animation-delay:.35s}
+  .cards .card:nth-child(9){animation-delay:.4s}
+  @keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .online-tag{background:linear-gradient(90deg,rgba(220,38,38,.18),rgba(248,113,113,.32),rgba(220,38,38,.18));
+    background-size:200% 100%;animation:tagShine 3s linear infinite}
+  @keyframes tagShine{to{background-position:-200% 0}}
+  .panel{position:relative;background:linear-gradient(180deg,rgba(248,113,113,.05),transparent 25%),var(--glass);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 -30px 80px -40px rgba(220,38,38,.18) inset,0 50px 120px -50px rgba(120,10,10,.95)}
+  .panel::before{content:'';position:absolute;top:0;left:22%;right:22%;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(248,113,113,.65),transparent)}
+  .btn{position:relative;overflow:hidden;background:linear-gradient(135deg,#991b1b 0%,#dc2626 50%,#b91c1c 100%);
+    box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 -2px 0 rgba(0,0,0,.35) inset,0 12px 32px -14px rgba(220,38,38,.95)}
+  .btn::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);
+    transform:translateX(-120%);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+  .btn:hover:not(:disabled)::before{transform:translateX(120%)}
+  input[type=text]:focus,input[type=number]:focus{border-color:rgba(248,113,113,.8);background:rgba(220,38,38,.1);
+    box-shadow:0 0 0 4px rgba(220,38,38,.15),0 0 30px -6px rgba(220,38,38,.55)}
+  .chat-messages{background:linear-gradient(180deg,rgba(10,4,4,.7),rgba(15,5,5,.9));padding:14px;gap:8px}
+  .chat-msg{padding:8px 12px;border-radius:14px 14px 14px 4px;background:rgba(220,38,38,.12);
+    border:1px solid rgba(220,38,38,.2);max-width:88%;align-self:flex-start;animation:msgIn .3s ease-out;line-height:1.4}
+  .chat-msg b{display:block;font-size:.72rem;margin-bottom:3px;color:#fca5a5;letter-spacing:.02em}
+  @keyframes msgIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+  .seat{box-shadow:0 0 0 1px rgba(255,255,255,.04) inset,0 0 22px -6px rgba(220,38,38,.5)}
+  .seat.dead{box-shadow:0 0 0 1px rgba(120,120,120,.15) inset}
+  .room-code-display{background:linear-gradient(135deg,rgba(220,38,38,.18),rgba(127,29,29,.08));
+    box-shadow:0 0 0 1px rgba(220,38,38,.35) inset,0 0 50px -12px rgba(220,38,38,.7);
+    text-shadow:0 0 24px rgba(220,38,38,.8);color:#fca5a5}
+  .game-log div{background:linear-gradient(90deg,rgba(220,38,38,.06),rgba(220,38,38,.02));transition:transform .2s,background .2s}
+  .game-log div:hover{transform:translateX(3px);background:rgba(220,38,38,.1)}
+  .mode-tab{position:relative;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 -1px 0 rgba(0,0,0,.4) inset}
+  .mode-tab.active{box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 -2px 0 rgba(0,0,0,.4) inset,0 10px 28px -12px rgba(220,38,38,1)}
+  .xo-cell{transition:transform .2s,background .25s,border-color .25s,box-shadow .25s}
+  .xo-cell:hover:not(.taken){transform:scale(1.04);box-shadow:0 0 30px -8px rgba(220,38,38,.6)}
+  .chamber{background:radial-gradient(circle at 30% 30%,rgba(248,113,113,.15),rgba(220,38,38,.04));
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -2px 0 rgba(0,0,0,.5) inset}
+  .chamber.bullet{animation:bulletPulse 1.5s ease-in-out infinite}
+  @keyframes bulletPulse{0%,100%{box-shadow:0 0 22px rgba(248,113,113,.8)}50%{box-shadow:0 0 40px rgba(248,113,113,1)}}
+  #zombie-canvas{box-shadow:0 0 80px -20px rgba(220,38,38,.9),0 20px 60px -20px rgba(0,0,0,1)}
+  .online-status-badge{box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+  .game-log,.guess-log,.chat-messages{scroll-behavior:smooth}
+  @media(max-width:480px){.btn,.btn-ghost,.mafia-btn{padding:12px 18px;font-size:.88rem}
+    header::before,header::after{display:none}}
+</style>
+
+<!-- ============================================================
+     UX v3 — НАСТРОЙКИ + ТАЧ-КОНТРОЛЫ (можно удалить для отката)
+     ============================================================ -->
+<style id="ux-v3">
+  /* Кнопка настроек */
+  .settings-btn{position:fixed;top:18px;right:18px;z-index:100;width:48px;height:48px;border-radius:50%;
+    background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.4);backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:center;font-size:1.5rem;cursor:pointer;
+    transition:.3s;color:#fca5a5}
+  .settings-btn:hover{background:rgba(220,38,38,.3);transform:rotate(90deg) scale(1.1);color:#fff}
+  @media(max-width:480px){.settings-btn{top:12px;right:12px;width:42px;height:42px;font-size:1.2rem}}
+
+  /* Модалка настроек */
+  .settings-overlay{position:fixed;inset:0;background:rgba(5,2,4,.9);backdrop-filter:blur(10px);
+    z-index:200;display:none;align-items:center;justify-content:center;padding:20px;
+    animation:fadeIn .25s ease}
+  .settings-overlay.active{display:flex}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .settings-modal{background:linear-gradient(180deg,#0a0404,#050202);border:1px solid rgba(220,38,38,.35);
+    border-radius:24px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;
+    box-shadow:0 40px 100px -20px rgba(220,38,38,.5);position:relative;animation:modalIn .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes modalIn{from{opacity:0;transform:translateY(30px) scale(.96)}to{opacity:1;transform:none}}
+  .settings-close{position:absolute;top:14px;right:18px;width:36px;height:36px;border-radius:50%;
+    background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#fca5a5;
+    font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.25s}
+  .settings-close:hover{background:rgba(220,38,38,.3);color:#fff;transform:rotate(90deg)}
+  .settings-modal h2{color:#fca5a5;margin-bottom:18px;font-size:1.5rem;letter-spacing:-.3px}
+  .settings-tabs{display:flex;gap:6px;margin-bottom:20px;padding:4px;background:rgba(220,38,38,.05);
+    border-radius:100px;border:1px solid rgba(220,38,38,.15)}
+  .settings-tab{flex:1;padding:10px 16px;border-radius:100px;border:none;background:transparent;
+    color:#a08a8a;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:700;transition:.25s}
+  .settings-tab.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;
+    box-shadow:0 6px 20px -8px rgba(220,38,38,.9)}
+  .settings-pane{display:none;animation:fadeIn .25s}
+  .settings-pane.active{display:block}
+  .settings-group{margin-bottom:22px}
+  .settings-group-title{font-size:.75rem;text-transform:uppercase;letter-spacing:.15em;
+    color:#f87171;margin-bottom:10px;font-weight:700}
+  .settings-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:10px 0;border-bottom:1px solid rgba(220,38,38,.08)}
+  .settings-row:last-child{border-bottom:none}
+  .settings-row label{flex:1;font-size:.92rem;color:#e8c5c5}
+  .settings-row .desc{display:block;font-size:.75rem;color:#8a6a6a;margin-top:2px}
+  .settings-row select{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);
+    border-radius:10px;padding:8px 12px;color:#fff;font-family:inherit;font-size:.88rem;outline:none;cursor:pointer}
+  .settings-row select:focus{border-color:#f87171}
+  .settings-row input[type=range]{width:110px;accent-color:#dc2626}
+  .settings-row .range-val{font-size:.82rem;color:#fca5a5;min-width:34px;text-align:right;font-weight:700}
+  .toggle{position:relative;width:44px;height:24px;background:rgba(220,38,38,.15);
+    border-radius:100px;border:1px solid rgba(220,38,38,.3);cursor:pointer;transition:.25s;flex-shrink:0}
+  .toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;
+    border-radius:50%;background:#8a6a6a;transition:.25s}
+  .toggle.on{background:rgba(220,38,38,.5);border-color:#dc2626}
+  .toggle.on::after{left:22px;background:#fff;box-shadow:0 0 12px rgba(248,113,113,.8)}
+  .settings-quality{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+  .q-btn{padding:14px 10px;border-radius:12px;border:1px solid rgba(220,38,38,.2);
+    background:rgba(220,38,38,.05);color:#e8c5c5;cursor:pointer;font-family:inherit;
+    font-size:.85rem;font-weight:700;transition:.25s;text-align:center}
+  .q-btn .q-sub{display:block;font-size:.7rem;color:#8a6a6a;font-weight:400;margin-top:4px;letter-spacing:.05em}
+  .q-btn.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border-color:transparent;
+    box-shadow:0 8px 24px -10px rgba(220,38,38,.9)}
+  .q-btn.active .q-sub{color:rgba(255,255,255,.7)}
+
+  /* Виртуальный джойстик */
+  .v-joy{position:absolute;width:120px;height:120px;border-radius:50%;
+    background:rgba(220,38,38,.18);border:2px solid rgba(220,38,38,.5);
+    touch-action:none;display:none;z-index:20;backdrop-filter:blur(4px);
+    box-shadow:0 0 30px -8px rgba(220,38,38,.7),0 0 0 4px rgba(220,38,38,.1) inset}
+  .v-joy.active{display:block}
+  .v-joy-knob{position:absolute;top:50%;left:50%;width:50%;height:50%;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,#fca5a5,#991b1b 70%);
+    transform:translate(-50%,-50%);pointer-events:none;
+    box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 20px rgba(248,113,113,.7) inset}
+  .v-fire{position:absolute;bottom:30px;width:80px;height:80px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fecaca,#dc2626 50%,#7f1d1d);
+    border:2px solid rgba(248,113,113,.8);display:none;align-items:center;justify-content:center;
+    font-size:2rem;cursor:pointer;z-index:20;touch-action:none;
+    box-shadow:0 0 30px rgba(239,68,68,.7),0 0 0 4px rgba(239,68,68,.1) inset;
+    transition:transform .1s;user-select:none}
+  .v-fire:active{transform:scale(.92);box-shadow:0 0 50px rgba(239,68,68,1)}
+  .v-fire.active{display:flex}
+
+  /* D-pad для змейки */
+  .snake-dpad{display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    gap:6px;margin-top:12px;width:180px;height:180px}
+  .snake-dpad.active{display:grid}
+  .dpad-btn{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.4);border-radius:12px;
+    color:#fca5a5;font-size:1.4rem;font-weight:700;cursor:pointer;user-select:none;
+    touch-action:manipulation;transition:.15s;display:flex;align-items:center;justify-content:center}
+  .dpad-btn:active{background:rgba(220,38,38,.4);transform:scale(.95);color:#fff}
+  .dpad-btn.up{grid-column:2;grid-row:1}
+  .dpad-btn.left{grid-column:1;grid-row:2}
+  .dpad-btn.right{grid-column:3;grid-row:2}
+  .dpad-btn.down{grid-column:2;grid-row:3}
+
+  /* Влияние качества на CSS */
+  body.no-glow .glow{display:none}
+  body.no-glow .card:hover{box-shadow:0 20px 50px -24px rgba(220,38,38,.4)}
+  body.no-glow .panel{box-shadow:0 20px 50px -30px rgba(0,0,0,.9)}
+  body.no-glow .btn{box-shadow:0 6px 20px -12px rgba(220,38,38,.6)}
+  body.no-anim *{animation-duration:0.01s !important;animation-delay:0s !important;
+    transition-duration:0.01s !important}
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<button class="settings-btn" id="settings-open" title="Настройки">⚙️</button>
+
+<div class="settings-overlay" id="settings-overlay">
+  <div class="settings-modal">
+    <button class="settings-close" id="settings-close">✕</button>
+    <h2>⚙️ Настройки</h2>
+    <div class="settings-tabs">
+      <button class="settings-tab active" data-stab="graphics">🎨 Графика</button>
+      <button class="settings-tab" data-stab="controls">📱 Управление</button>
+    </div>
+    <div class="settings-pane active" id="pane-graphics">
+      <div class="settings-group">
+        <div class="settings-group-title">Качество</div>
+        <div class="settings-quality">
+          <button class="q-btn" data-q="low">Низкое<span class="q-sub">экономия</span></button>
+          <button class="q-btn" data-q="medium">Среднее<span class="q-sub">баланс</span></button>
+          <button class="q-btn" data-q="high">Высокое<span class="q-sub">красиво</span></button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Эффекты</div>
+        <div class="settings-row">
+          <label>Частицы фона<span class="desc">Сколько светящихся точек плавает на фоне</span></label>
+          <input type="range" id="set-particles" min="10" max="100" step="5">
+          <span class="range-val" id="set-particles-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Свечение<span class="desc">Glow-эффекты и свечение фона</span></label>
+          <div class="toggle" id="set-glow"></div>
+        </div>
+        <div class="settings-row">
+          <label>Анимации<span class="desc">Плавные переходы и появления</span></label>
+          <div class="toggle" id="set-anim"></div>
+        </div>
+        <div class="settings-row">
+          <label>Кровь<span class="desc">Частицы крови в зомби-игре</span></label>
+          <div class="toggle" id="set-blood"></div>
+        </div>
+        <div class="settings-row">
+          <label>Тряска экрана<span class="desc">При укусе в зомби-игре</span></label>
+          <div class="toggle" id="set-shake"></div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="pane-controls">
+      <div class="settings-group">
+        <div class="settings-group-title">Тач-управление</div>
+        <div class="settings-row">
+          <label>Режим<span class="desc">Когда показывать экранные кнопки</span></label>
+          <select id="set-touch">
+            <option value="auto">Авто</option>
+            <option value="always">Всегда</option>
+            <option value="off">Выкл</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>Размер джойстика<span class="desc">Диаметр в пикселях</span></label>
+          <input type="range" id="set-joysize" min="80" max="160" step="10">
+          <span class="range-val" id="set-joysize-val">120</span>
+        </div>
+        <div class="settings-row">
+          <label>Прозрачность<span class="desc">Насколько виден джойстик</span></label>
+          <input type="range" id="set-joyopacity" min="30" max="100" step="5">
+          <span class="range-val" id="set-joyopacity-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Сторона джойстика<span class="desc">Кнопка огня уходит на другую сторону</span></label>
+          <select id="set-joyside">
+            <option value="left">Слева</option>
+            <option value="right">Справа</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Змейка</div>
+        <div class="settings-row">
+          <label>Способ управления<span class="desc">Свайпы по полю или экранный D-pad</span></label>
+          <select id="set-snakeinput">
+            <option value="swipe">Свайпы</option>
+            <option value="dpad">D-pad</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Подсказки</div>
+        <p style="color:#8a6a6a;font-size:.82rem;line-height:1.5">
+          <b style="color:#fca5a5">Зомби:</b> джойстик — движение, тап по полю — стрельба в точку, кнопка «🔥» — автонаведение на ближайшего.<br>
+          <b style="color:#fca5a5">Змейка:</b> свайпай в нужную сторону или жми кнопки D-pad.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="badge">✦ mini-games ✦</div>
+    <h1>Project X Game</h1>
+    <p>Десять игр. Онлайн-режимы. Чат. Погнали.</p>
+  </header>
+
+  <main>
+    <div id="menu" class="screen active">
+      <div class="cards">
+        <div class="card" data-game="reaction"><span class="ico">⚡</span><h3>Реакция</h3><p>Жми как только станет зелёным.</p></div>
+        <div class="card" data-game="memory"><span class="ico">🧠</span><h3>Память</h3><p>Найди все пары.</p></div>
+        <div class="card" data-game="aim"><span class="ico">🎯</span><h3>Точность</h3><p>Двигающиеся мишени. Сложнее с каждым попаданием.</p></div>
+        <div class="card" data-game="guess"><span class="online-tag">ОНЛАЙН</span><span class="ico">🎲</span><h3>Угадай число</h3><p>Соло или с другом: один загадывает — другой угадывает.</p></div>
+        <div class="card" data-game="snake"><span class="ico">🐍</span><h3>Змейка</h3><p>Классика.</p></div>
+        <div class="card" data-game="mafia"><span class="online-tag">ОНЛАЙН</span><span class="ico">🕵️</span><h3>Мафия</h3><p>Соло с ботами или с реальными людьми.</p></div>
+        <div class="card" data-game="zombie"><span class="ico">🧟</span><h3>Зомби-апокалипсис</h3><p>Top-down карта. Волны зомби. Сюжет.</p></div>
+        <div class="card" data-game="roulette"><span class="online-tag">ОНЛАЙН</span><span class="ico">🔫</span><h3>Русская рулетка</h3><p>Соло или онлайн.</p></div>
+        <div class="card" data-game="xo"><span class="online-tag">ОНЛАЙН</span><span class="ico">❌⭕</span><h3>Neon X-O</h3><p>Крестики-нолики онлайн.</p></div>
+      </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+      <button class="back" id="back-btn">← В меню</button>
+
+      <div class="game" id="g-reaction"><div class="panel">
+        <h2>⚡ Реакция</h2><p class="hint">Дождись зелёного — и жми.</p>
+        <div class="reaction-box" id="reaction-box">Нажми, чтобы начать</div>
+        <div class="stats">Рекорд: <b id="reaction-best">—</b></div>
+      </div></div>
+
+      <div class="game" id="g-memory"><div class="panel">
+        <h2>🧠 Память</h2><p class="hint">Найди все пары.</p>
+        <div class="mem-grid" id="mem-grid"></div>
+        <div class="stats" id="mem-info">Ходы: 0</div>
+      </div></div>
+
+      <div class="game" id="g-aim"><div class="panel">
+        <h2>🎯 Точность</h2><p class="hint">Мишени двигаются и ускоряются с каждым попаданием.</p>
+        <div class="aim-area" id="aim-area"></div>
+        <div class="stats" id="aim-info">Нажми «Старт»</div>
+        <div class="row" style="margin-top:16px;justify-content:center">
+          <button class="btn" id="aim-start">Старт</button>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-guess"><div class="panel">
+        <h2>🎲 Угадай число</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-gmode="solo">Соло</button>
+          <button class="mode-tab" data-gmode="online">Онлайн</button>
+        </div>
+        <div id="guess-solo">
+          <p class="hint">Загадано число 1–100.</p>
+          <div class="row">
+            <input type="number" id="guess-input" placeholder="Число (1–100)" min="1" max="100">
+            <button class="btn" id="guess-btn">Проверить</button>
+          </div>
+          <div class="guess-log" id="guess-log"></div>
+          <div class="stats" id="guess-stats">Попытки: 0</div>
+        </div>
+        <div id="guess-online" style="display:none">
+          <div id="go-lobby"><div class="online-box">
+            <h3>Угадай число с другом</h3>
+            <p>Один загадывает — другой угадывает.</p>
+            <button class="btn" id="go-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="go-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="go-join">Войти</button>
+            </div>
+            <p id="go-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="go-waiting" style="display:none">
+            <div class="online-box"><h3>Комната создана</h3><p>Код для друга:</p>
+              <div class="room-code-display" id="go-room-code">—</div>
+              <div class="waiting-note">⏳ Ждём соперника...</div>
+              <button class="btn-ghost" id="go-cancel" style="margin-top:16px">Отмена</button>
+            </div>
+          </div>
+          <div id="go-play" style="display:none">
+            <div style="text-align:center;margin-bottom:14px" id="go-role-info"></div>
+            <div id="go-turn-badge"></div>
+            <div id="go-setter" style="display:none">
+              <p class="hint">Ты загадываешь.</p>
+              <div class="row">
+                <input type="number" id="go-number" min="1" max="100" placeholder="Твоё число">
+                <button class="btn" id="go-set">Загадать</button>
+              </div>
+            </div>
+            <div id="go-guesser" style="display:none">
+              <p class="hint">Ты угадываешь.</p>
+              <div class="row">
+                <input type="number" id="go-guess" min="1" max="100" placeholder="Твой вариант">
+                <button class="btn" id="go-guess-btn">Отправить</button>
+              </div>
+            </div>
+            <div class="guess-log" id="go-log"></div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="go-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="go-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="go-chat-send">→</button>
+              </div>
+            </div>
+          </div>
+          <div id="go-finished" style="display:none">
+            <div class="online-box">
+              <div id="go-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div>
+              <button class="btn-ghost" id="go-leave" style="margin-top:16px">Выйти</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-snake"><div class="panel">
+        <h2>🐍 Змейка</h2><p class="hint">Стрелки, WASD, свайпы или D-pad.</p>
+        <div class="snake-wrap">
+          <canvas id="snake-canvas" width="400" height="400"></canvas>
+          <div class="snake-dpad" id="snake-dpad">
+            <button class="dpad-btn up" data-dir="up">▲</button>
+            <button class="dpad-btn left" data-dir="left">◀</button>
+            <button class="dpad-btn right" data-dir="right">▶</button>
+            <button class="dpad-btn down" data-dir="down">▼</button>
+          </div>
+          <div class="stats" id="snake-score">Счёт: 0</div>
+          <button class="btn" id="snake-restart">Заново</button>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-mafia"><div class="panel">
+        <h2>🕵️ Мафия</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mmode="solo">Соло (боты)</button>
+          <button class="mode-tab" data-mmode="online">Онлайн</button>
+        </div>
+        <div id="mafia-solo">
+          <div id="ms-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+          <div class="mafia-circle" id="ms-circle"></div>
+          <div id="ms-log" class="game-log"></div>
+          <div id="ms-actions" class="mafia-actions"></div>
+          <div style="text-align:center;margin-top:18px">
+            <button class="btn" id="ms-restart">Новая игра</button>
+          </div>
+        </div>
+        <div id="mafia-online" style="display:none">
+          <div id="mo-lobby"><div class="online-box">
+            <h3>Мафия с реальными людьми</h3>
+            <p>Нужно 4–8 игроков. Один из вас будет мафией.</p>
+            <button class="btn" id="mo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="mo-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="mo-join">Войти</button>
+            </div>
+            <p id="mo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="mo-room" style="display:none">
+            <div style="text-align:center;margin-bottom:14px">
+              <div class="room-code-display" style="font-size:1.8rem;padding:12px" id="mo-room-code">—</div>
+            </div>
+            <div id="mo-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+            <div class="mafia-circle" id="mo-circle"></div>
+            <div class="stats" id="mo-phase" style="margin:12px 0"></div>
+            <div id="mo-log" class="game-log"></div>
+            <div id="mo-actions" class="mafia-actions"></div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="mo-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="mo-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="mo-chat-send">→</button>
+              </div>
+            </div>
+            <div style="text-align:center;margin-top:18px">
+              <button class="btn-ghost" id="mo-leave">Выйти в лобби</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-zombie"><div class="panel">
+        <h2>🧟 Зомби-апокалипсис</h2>
+        <div id="z-plot">
+          <div class="plot">
+            <h3>📜 История</h3>
+            <p>Год 2047. Вирус <span class="emph">"X-9"</span> вырвался из лаборатории Project X. Города пали за 72 часа. Ты — единственный выживший из отряда «Феникс». Вакцина почти готова, но лаборатория в центре карантинной зоны.</p>
+            <p>Ты видишь их — <span class="emph">раненые круги</span>. Они тянутся к тебе, издают хрипы и рвутся вперёд. У тебя пистолет, немного патронов и ровно столько времени, сколько нужно, чтобы продержаться.</p>
+            <p>Пробейся через <span class="emph">5 волн</span>. Ни одна тварь не должна до тебя добраться. Удачи, солдат.</p>
+            <div style="text-align:center;margin-top:20px">
+              <button class="btn" id="z-start">🎮 Начать миссию</button>
+            </div>
+            <div style="margin-top:20px;text-align:center;color:#7a5a5a;font-size:.85rem">
+              Управление: WASD/стрелки/джойстик — движение, клик/тап/«🔥» — выстрел.
+            </div>
+          </div>
+        </div>
+        <div id="z-play" style="display:none">
+          <div class="z-hud">
+            <div>❤️ HP <span id="z-hp-num">100</span><div class="hpbar"><div class="hpfill" id="z-hp-fill" style="width:100%"></div></div></div>
+            <div>🌊 Волна <b id="z-wave">1/5</b></div>
+            <div>💀 Убито <b id="z-kills">0</b></div>
+          </div>
+          <div class="z-canvas-wrap" id="z-canvas-wrap">
+            <canvas id="zombie-canvas" width="720" height="480"></canvas>
+            <div class="v-joy" id="z-joy"><div class="v-joy-knob" id="z-joy-knob"></div></div>
+            <div class="v-fire" id="z-fire">🔥</div>
+          </div>
+          <div style="text-align:center;margin-top:16px">
+            <button class="btn-ghost" id="z-restart">Заново</button>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-roulette"><div class="panel">
+        <h2>🔫 Русская рулетка</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-rmode="solo">Соло</button>
+          <button class="mode-tab" data-rmode="online">Онлайн</button>
+        </div>
+        <div id="roulette-solo">
+          <p class="hint">Один патрон, шесть камор.</p>
+          <div class="roulette-cylinder" id="roulette-cylinder"></div>
+          <div class="roulette-status" id="roulette-status">Крутите барабан.</div>
+          <div class="row" style="justify-content:center">
+            <button class="btn" id="roulette-spin">Крутить</button>
+            <button class="btn" id="roulette-shoot" disabled>Выстрелить</button>
+          </div>
+        </div>
+        <div id="roulette-online" style="display:none">
+          <div id="r-lobby"><div class="online-box">
+            <h3>Играйте с другом</h3>
+            <button class="btn" id="r-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+            <div class="row">
+              <input type="text" id="r-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+              <button class="btn-ghost" id="r-join">Войти</button>
+            </div>
+            <p id="r-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+          </div></div>
+          <div id="r-waiting" style="display:none">
+            <div class="online-box"><h3>Комната создана</h3><p>Код для друга:</p>
+              <div class="room-code-display" id="r-room-code">—</div>
+              <div class="waiting-note">⏳ Ждём соперника...</div>
+              <button class="btn-ghost" id="r-cancel" style="margin-top:16px">Отмена</button>
+            </div>
+          </div>
+          <div id="r-play" style="display:none">
+            <div style="text-align:center;margin-bottom:14px" id="r-turn-badge"></div>
+            <div class="roulette-cylinder" id="r-cylinder-online"></div>
+            <div class="roulette-status" id="r-status-online"></div>
+            <div class="row" style="justify-content:center">
+              <button class="btn" id="r-shoot-online" disabled>Выстрелить</button>
+            </div>
+            <div class="chat-panel">
+              <div class="chat-messages" id="r-chat-messages"></div>
+              <div class="chat-input-row">
+                <input type="text" id="r-chat-input" placeholder="Сообщение...">
+                <button class="btn" id="r-chat-send">→</button>
+              </div>
+            </div>
+          </div>
+          <div id="r-finished" style="display:none">
+            <div class="online-box">
+              <div id="r-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div>
+              <button class="btn-ghost" id="r-leave" style="margin-top:16px">Выйти</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="game" id="g-xo"><div class="panel">
+        <h2>❌⭕ Neon X-O</h2>
+        <div id="xo-lobby"><div class="online-box">
+          <h3>Крестики-нолики онлайн</h3>
+          <button class="btn" id="xo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+          <div class="row">
+            <input type="text" id="xo-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+            <button class="btn-ghost" id="xo-join">Войти</button>
+          </div>
+          <p id="xo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+        </div></div>
+        <div id="xo-waiting" style="display:none">
+          <div class="online-box"><h3>Комната создана</h3>
+            <div class="room-code-display" id="xo-room-code">—</div>
+            <div class="waiting-note">⏳ Ждём соперника...</div>
+            <button class="btn-ghost" id="xo-cancel" style="margin-top:16px">Отмена</button>
+          </div>
+        </div>
+        <div id="xo-play" style="display:none">
+          <div style="text-align:center;margin-bottom:14px" id="xo-turn-badge"></div>
+          <div class="xo-grid" id="xo-grid"></div>
+          <div id="xo-result" style="text-align:center;margin-top:20px;font-size:1.1rem;font-weight:700"></div>
+          <div class="chat-panel">
+            <div class="chat-messages" id="xo-chat-messages"></div>
+            <div class="chat-input-row">
+              <input type="text" id="xo-chat-input" placeholder="Сообщение...">
+              <button class="btn" id="xo-chat-send">→</button>
+            </div>
+          </div>
+          <div style="text-align:center;margin-top:20px">
+            <button class="btn-ghost" id="xo-leave">Выйти</button>
+          </div>
+        </div>
+      </div></div>
+
+    </div>
+  </main>
+  <footer>Project X Game ⚡</footer>
+</div>
+
+<script>
+/* ⚙️ FIREBASE CONFIG (Ваши ключи) */
+const firebaseConfig = {
+  apiKey: "AIzaSyC004u-in29uFPGr1dr7dPqQDJobGwXfZ4",
+  authDomain: "project-x-game-b8c43.firebaseapp.com",
+  databaseURL: "https://project-x-game-b8c43-default-rtdb.firebaseio.com",
+  projectId: "project-x-game-b8c43",
+  storageBucket: "project-x-game-b8c43.firebasestorage.app",
+  messagingSenderId: "96076447047",
+  appId: "1:96076447047:web:b2a77f3a687a3119e52062"
+};
+
+const storage = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+/* ============================================================
+   === SETTINGS SYSTEM ===
+   ============================================================ */
+const SETTINGS_KEY = 'pxSettings_v3';
+const QUALITY_PRESETS = {
+  low:    { particles: 20, glow: false, blood: false, shake: false },
+  medium: { particles: 45, glow: true,  blood: true,  shake: false },
+  high:   { particles: 70, glow: true,  blood: true,  shake: true  }
+};
+const DEFAULT_SETTINGS = {
+  quality: 'high',
+  particles: 70,
+  glow: true,
+  anim: true,
+  blood: true,
+  shake: true,
+  touch: 'auto',
+  joySize: 120,
+  joyOpacity: 70,
+  joySide: 'left',
+  snakeInput: 'swipe'
+};
+let settings = { ...DEFAULT_SETTINGS };
+try {
+  const raw = storage.get(SETTINGS_KEY);
+  if (raw) settings = { ...settings, ...JSON.parse(raw) };
+} catch(e){}
+
+function saveSettings(){ storage.set(SETTINGS_KEY, JSON.stringify(settings)); }
+function isTouchDevice(){ return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0); }
+function shouldShowTouch(){
+  if (settings.touch === 'always') return true;
+  if (settings.touch === 'off') return false;
+  return isTouchDevice();
+}
+function applySettings(){
+  document.body.classList.toggle('no-glow', !settings.glow);
+  document.body.classList.toggle('no-anim', !settings.anim);
+  resetParticles();
+  updateTouchUI();
+}
+function updateTouchUI(){
+  const show = shouldShowTouch();
+  const joy = document.getElementById('z-joy');
+  const fire = document.getElementById('z-fire');
+  const wrap = document.getElementById('z-canvas-wrap');
+  if (joy && fire && wrap){
+    joy.classList.toggle('active', show);
+    fire.classList.toggle('active', show);
+    const size = settings.joySize;
+    joy.style.width = size + 'px';
+    joy.style.height = size + 'px';
+    joy.style.opacity = settings.joyOpacity / 100;
+    fire.style.width = (size * 0.65) + 'px';
+    fire.style.height = (size * 0.65) + 'px';
+    if (settings.joySide === 'left'){
+      joy.style.left = '16px'; joy.style.right = 'auto';
+      fire.style.right = '16px'; fire.style.left = 'auto';
+    } else {
+      joy.style.right = '16px'; joy.style.left = 'auto';
+      fire.style.left = '16px'; fire.style.right = 'auto';
+    }
+    joy.style.bottom = '20px';
+    fire.style.bottom = '20px';
+  }
+  const dpad = document.getElementById('snake-dpad');
+  if (dpad){
+    dpad.classList.toggle('active', settings.snakeInput === 'dpad' && show);
+  }
+}
+
+/* === UI настроек === */
+document.getElementById('settings-open').onclick = () => {
+  document.getElementById('settings-overlay').classList.add('active');
+  syncSettingsUI();
+  if (zombieGame) zombieGame.pause();
+};
+document.getElementById('settings-close').onclick = () => {
+  document.getElementById('settings-overlay').classList.remove('active');
+  if (zombieGame) zombieGame.resume();
+};
+document.getElementById('settings-overlay').onclick = (e) => {
+  if (e.target.id === 'settings-overlay'){
+    document.getElementById('settings-overlay').classList.remove('active');
+    if (zombieGame) zombieGame.resume();
+  }
+};
+document.querySelectorAll('[data-stab]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-stab]').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.settings-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('pane-' + tab.dataset.stab).classList.add('active');
+  };
+});
+
+function syncSettingsUI(){
+  document.querySelectorAll('[data-q]').forEach(b => {
+    b.classList.toggle('active', b.dataset.q === settings.quality);
+    b.onclick = () => {
+      settings.quality = b.dataset.q;
+      const preset = QUALITY_PRESETS[settings.quality];
+      settings.particles = preset.particles;
+      settings.glow = preset.glow;
+      settings.blood = preset.blood;
+      settings.shake = preset.shake;
+      saveSettings();
+      applySettings();
+      syncSettingsUI();
+    };
+  });
+  bindToggle('set-glow', 'glow');
+  bindToggle('set-anim', 'anim');
+  bindToggle('set-blood', 'blood');
+  bindToggle('set-shake', 'shake');
+  bindRange('set-particles', 'particles', 'set-particles-val');
+  bindRange('set-joysize', 'joySize', 'set-joysize-val');
+  bindRange('set-joyopacity', 'joyOpacity', 'set-joyopacity-val');
+  bindSelect('set-touch', 'touch');
+  bindSelect('set-joyside', 'joySide');
+  bindSelect('set-snakeinput', 'snakeInput');
+}
+function bindToggle(id, key){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('on', !!settings[key]);
+  el.onclick = () => {
+    settings[key] = !settings[key];
+    el.classList.toggle('on', settings[key]);
+    saveSettings();
+    applySettings();
+  };
+}
+function bindRange(id, key, valId){
+  const el = document.getElementById(id);
+  const val = document.getElementById(valId);
+  if (!el || !val) return;
+  el.value = settings[key];
+  val.textContent = settings[key];
+  el.oninput = () => {
+    settings[key] = parseInt(el.value, 10);
+    val.textContent = settings[key];
+    saveSettings();
+    if (key === 'particles') resetParticles();
+    else if (key === 'joySize' || key === 'joyOpacity') updateTouchUI();
+  };
+}
+function bindSelect(id, key){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = settings[key];
+  el.onchange = () => {
+    settings[key] = el.value;
+    saveSettings();
+    applySettings();
+  };
+}
+
+/* ============================================================
+   БАЗОВЫЕ УТИЛИТЫ
+   ============================================================ */
+let FB = null;
+async function initFB() {
+  if (FB) return FB;
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('PASTE')) {
+    throw new Error('Firebase не настроен. Замените firebaseConfig своими значениями.');
+  }
+  const [appMod, dbMod, authMod] = await Promise.all([
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")
+  ]);
+  const app = appMod.initializeApp(firebaseConfig);
+  const db = dbMod.getDatabase(app);
+  const auth = authMod.getAuth(app);
+  if (!auth.currentUser) {
+    await new Promise((res, rej) => {
+      const unsub = authMod.onAuthStateChanged(auth, u => { if (u) { unsub(); res(); } });
+      authMod.signInAnonymously(auth).catch(rej);
+    });
+  }
+  FB = { db, uid: auth.currentUser.uid,
+    ref: (p) => dbMod.ref(db, p), set: dbMod.set, get: dbMod.get, push: dbMod.push,
+    onValue: dbMod.onValue, runTransaction: dbMod.runTransaction };
+  return FB;
+}
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* === Background === */
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+function resizeBg(){ W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+resizeBg(); addEventListener('resize', resizeBg);
+function resetParticles(){
+  const count = settings.particles;
+  particles = [];
+  for (let i = 0; i < count; i++) particles.push({
+    x: Math.random()*W, y: Math.random()*H,
+    vx: (Math.random()-.5)*.45, vy: (Math.random()-.5)*.45,
+    r: Math.random()*1.8+.8,
+    hue: Math.random() < .5 ? 0 : 15 + Math.random()*10
+  });
+}
+resetParticles();
+(function bgLoop(){
+  ctx.clearRect(0,0,W,H);
+  for (const p of particles){
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0 || p.x > W) p.vx *= -1;
+    if (p.y < 0 || p.y > H) p.vy *= -1;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle = `hsla(${p.hue},90%,65%,.85)`; ctx.fill();
+  }
+  if (settings.glow){
+    for (let i = 0; i < particles.length; i++) for (let j = i+1; j < particles.length; j++){
+      const a = particles[i], b = particles[j];
+      const dx = a.x-b.x, dy = a.y-b.y, d2 = dx*dx+dy*dy;
+      if (d2 < 16900){
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle = `rgba(220,60,60,${(1-Math.sqrt(d2)/130)*.25})`; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(bgLoop);
+})();
+
+/* === NAV === */
+const menu = document.getElementById('menu');
+const gameScreen = document.getElementById('game-screen');
+const allGames = document.querySelectorAll('.game');
+let currentGame = null;
+let snakeInterval = null, reactionTimer = null;
+let reactionState = 'idle', reactionStart = 0;
+let reactionBest = (() => { const n = parseInt(storage.get('pxReactionBest'),10); return isNaN(n) ? null : n; })();
+let aimToken = 0, aimRaf = null;
+
+function cleanup(){
+  if (snakeInterval){ clearInterval(snakeInterval); snakeInterval = null; }
+  if (reactionTimer){ clearTimeout(reactionTimer); reactionTimer = null; }
+  reactionState = 'idle';
+  aimToken++;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  if (zombieGame){ zombieGame.stop(); zombieGame = null; }
+  cleanupOnline('r'); cleanupOnline('go'); cleanupOnline('mo'); cleanupOnline('xo');
+}
+function cleanupOnline(prefix){
+  const s = window['_' + prefix + 'Online'];
+  if (s && s.unsub){ try { s.unsub(); } catch(e){} }
+  if (s && s.chatUnsub){ try { s.chatUnsub(); } catch(e){} }
+  window['_' + prefix + 'Online'] = null;
+}
+function openGame(name){
+  cleanup();
+  menu.classList.remove('active');
+  gameScreen.classList.add('active');
+  allGames.forEach(g => g.classList.toggle('active', g.id === 'g-' + name));
+  currentGame = name;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  try {
+    if (name === 'reaction') initReaction();
+    else if (name === 'memory') initMemory();
+    else if (name === 'aim') initAimIdle();
+    else if (name === 'guess') initGuess();
+    else if (name === 'snake') initSnake();
+    else if (name === 'mafia') initMafia();
+    else if (name === 'zombie') initZombie();
+    else if (name === 'roulette') initRoulette();
+    else if (name === 'xo') initXO();
+  } catch(e){ console.error(e); }
+}
+function closeGame(){
+  cleanup();
+  gameScreen.classList.remove('active');
+  menu.classList.add('active');
+  currentGame = null;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+  card.addEventListener('click', () => openGame(card.dataset.game));
+});
+document.getElementById('back-btn').addEventListener('click', closeGame);
+
+/* === REACTION === */
+const reactionBox = document.getElementById('reaction-box');
+const reactionBestEl = document.getElementById('reaction-best');
+function initReaction(){
+  reactionBestEl.textContent = reactionBest ? reactionBest + ' мс' : '—';
+  resetReaction();
+}
+function resetReaction(){
+  if (reactionTimer){ clearTimeout(reactionTimer); reactionTimer = null; }
+  reactionState = 'idle';
+  reactionBox.className = 'reaction-box';
+  reactionBox.textContent = 'Нажми, чтобы начать';
+}
+reactionBox.addEventListener('click', () => {
+  if (currentGame !== 'reaction') return;
+  if (reactionState === 'idle'){
+    reactionState = 'waiting'; reactionBox.className = 'reaction-box waiting';
+    reactionBox.textContent = 'Жди...';
+    reactionTimer = setTimeout(() => {
+      reactionState = 'ready'; reactionBox.className = 'reaction-box ready';
+      reactionBox.textContent = 'ЖМИ!'; reactionStart = performance.now();
+    }, 1200 + Math.random()*2600);
+  } else if (reactionState === 'waiting'){
+    clearTimeout(reactionTimer); reactionTimer = null;
+    reactionState = 'idle'; reactionBox.className = 'reaction-box early';
+    reactionBox.textContent = 'Слишком рано!';
+    setTimeout(() => { if (reactionState === 'idle') resetReaction(); }, 1200);
+  } else if (reactionState === 'ready'){
+    const t = Math.round(performance.now() - reactionStart);
+    reactionState = 'done'; reactionBox.className = 'reaction-box';
+    if (reactionBest === null || t < reactionBest){
+      reactionBest = t; storage.set('pxReactionBest', t);
+      reactionBox.textContent = t + ' мс 🔥 РЕКОРД!';
+    } else reactionBox.textContent = t + ' мс';
+    reactionBestEl.textContent = reactionBest + ' мс';
+    setTimeout(() => { if (reactionState === 'done') resetReaction(); }, 1600);
+  } else if (reactionState === 'done') resetReaction();
+});
+
+/* === MEMORY === */
+const memGrid = document.getElementById('mem-grid');
+const memInfo = document.getElementById('mem-info');
+function initMemory(){
+  const emojis = ['🍕','🚀','🎸','🐉','💎','🌈','⚡','🔥'];
+  const deck = [...emojis, ...emojis].sort(() => Math.random()-.5);
+  let flipped = [], lock = false, matched = 0, moves = 0;
+  memGrid.innerHTML = ''; memInfo.textContent = 'Ходы: 0';
+  deck.forEach(emo => {
+    const card = document.createElement('div');
+    card.className = 'mem-card'; card.dataset.emo = emo;
+    card.innerHTML = '<div class="mem-inner"><div class="mem-face mem-front">?</div><div class="mem-face mem-back">' + emo + '</div></div>';
+    card.addEventListener('click', () => {
+      if (lock || card.classList.contains('flipped')) return;
+      card.classList.add('flipped'); flipped.push(card);
+      if (flipped.length === 2){
+        moves++; memInfo.textContent = 'Ходы: ' + moves;
+        if (flipped[0].dataset.emo === flipped[1].dataset.emo){
+          matched++; flipped = [];
+          if (matched === emojis.length) memInfo.innerHTML = '🎉 Победа! Ходов: <b>' + moves + '</b>';
+        } else {
+          lock = true; const pair = flipped;
+          setTimeout(() => { pair.forEach(c => c.classList.remove('flipped')); flipped = []; lock = false; }, 780);
+        }
+      }
+    });
+    memGrid.appendChild(card);
+  });
+}
+
+/* === AIM === */
+const aimArea = document.getElementById('aim-area');
+const aimInfo = document.getElementById('aim-info');
+const TOTAL_TARGETS = 20;
+function initAimIdle(){
+  aimToken++;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  aimArea.innerHTML = '<span style="color:#7a4a4a">Нажми «Старт»</span>';
+  aimInfo.textContent = 'Готов?';
+}
+function startAim(){
+  aimToken++; const token = aimToken;
+  if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+  aimArea.innerHTML = '';
+  let remaining = TOTAL_TARGETS, startTime = null, hits = 0;
+  const w = aimArea.clientWidth, h = aimArea.clientHeight;
+  let target = null, tx = 0, ty = 0, vx = 0, vy = 0;
+  function spawn(){
+    if (token !== aimToken) return;
+    if (remaining <= 0){
+      const total = startTime ? ((performance.now()-startTime)/1000).toFixed(2) : '—';
+      aimArea.innerHTML = '<div style="text-align:center"><div style="font-size:2rem;margin-bottom:10px">🎉</div><div>Время: <b style="color:#f87171">' + total + ' с</b></div></div>';
+      aimInfo.textContent = 'Готово!'; return;
+    }
+    const speed = 1.0 + hits * 0.45;
+    const size = Math.max(28, 52 - hits * 1.6);
+    tx = Math.random() * (w - size); ty = Math.random() * (h - size);
+    const angle = Math.random() * Math.PI * 2;
+    vx = Math.cos(angle) * speed; vy = Math.sin(angle) * speed;
+    target = document.createElement('div');
+    target.className = 'target';
+    target.style.width = size + 'px'; target.style.height = size + 'px';
+    target.style.left = tx + 'px'; target.style.top = ty + 'px';
+    const hit = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (startTime === null) startTime = performance.now();
+      remaining--; hits++; aimInfo.textContent = 'Осталось: ' + remaining;
+      if (aimRaf){ cancelAnimationFrame(aimRaf); aimRaf = null; }
+      target.remove(); target = null; spawn();
+    };
+    target.addEventListener('click', hit);
+    target.addEventListener('touchstart', hit, {passive:false});
+    aimArea.appendChild(target); moveLoop();
+  }
+  function moveLoop(){
+    if (token !== aimToken || !target) return;
+    const size = target.offsetWidth;
+    tx += vx; ty += vy;
+    if (tx < 0){ tx = 0; vx = Math.abs(vx); }
+    if (tx > w - size){ tx = w - size; vx = -Math.abs(vx); }
+    if (ty < 0){ ty = 0; vy = Math.abs(vy); }
+    if (ty > h - size){ ty = h - size; vy = -Math.abs(vy); }
+    target.style.left = tx + 'px'; target.style.top = ty + 'px';
+    aimRaf = requestAnimationFrame(moveLoop);
+  }
+  spawn();
+}
+document.getElementById('aim-start').addEventListener('click', startAim);
+
+/* === GUESS solo === */
+const guessInput = document.getElementById('guess-input');
+const guessLog = document.getElementById('guess-log');
+const guessStats = document.getElementById('guess-stats');
+let guessTarget = 0, guessAttempts = 0;
+function initGuess(){
+  document.querySelectorAll('[data-gmode]').forEach(t => t.classList.toggle('active', t.dataset.gmode === 'solo'));
+  document.getElementById('guess-solo').style.display = '';
+  document.getElementById('guess-online').style.display = 'none';
+  document.querySelectorAll('[data-gmode]').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('[data-gmode]').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('guess-solo').style.display = tab.dataset.gmode === 'solo' ? '' : 'none';
+      document.getElementById('guess-online').style.display = tab.dataset.gmode === 'online' ? '' : 'none';
+      if (tab.dataset.gmode === 'online') showGoScreen('lobby');
+    };
+  });
+  initGuessSolo();
+  document.getElementById('go-create').onclick = createGoRoom;
+  document.getElementById('go-join').onclick = () => { const c = document.getElementById('go-code-input').value.trim(); if (c) joinGoRoom(c); };
+  document.getElementById('go-cancel').onclick = () => leaveGoRoom();
+  document.getElementById('go-leave').onclick = () => leaveGoRoom();
+  document.getElementById('go-set').onclick = setGoNumber;
+  document.getElementById('go-guess-btn').onclick = submitGoGuess;
+  document.getElementById('go-chat-send').onclick = () => sendChatTo('go');
+  document.getElementById('go-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('go'); };
+}
+function initGuessSolo(){
+  guessTarget = Math.floor(Math.random()*100)+1;
+  guessAttempts = 0; guessLog.innerHTML = '';
+  guessStats.textContent = 'Попытки: 0';
+  guessInput.value = ''; guessInput.disabled = false;
+  setTimeout(() => guessInput.focus(), 50);
+}
+function makeGuess(){
+  if (currentGame !== 'guess' || guessInput.disabled) return;
+  const val = parseInt(guessInput.value, 10);
+  if (isNaN(val) || val < 1 || val > 100){ guessStats.textContent = 'Введи 1–100'; return; }
+  guessAttempts++; guessStats.textContent = 'Попытки: ' + guessAttempts;
+  const d = document.createElement('div');
+  if (val === guessTarget){
+    d.className = 'win'; d.textContent = '🎉 Верно! Это ' + guessTarget + '. Попыток: ' + guessAttempts;
+    guessStats.innerHTML = 'Победа за <b>' + guessAttempts + '</b>!';
+    guessInput.disabled = true; guessLog.prepend(d); return;
+  }
+  if (val > guessTarget){ d.className = 'hi'; d.textContent = val + ' — много ↓'; }
+  else { d.className = 'lo'; d.textContent = val + ' — мало ↑'; }
+  guessLog.prepend(d); guessInput.value = ''; guessInput.focus();
+}
+document.getElementById('guess-btn').addEventListener('click', makeGuess);
+guessInput.addEventListener('keydown', e => { if (e.key === 'Enter') makeGuess(); });
+
+/* === SNAKE === */
+const SNAKE_SIZE = 20;
+const snakeCanvas = document.getElementById('snake-canvas');
+const snakeCtx = snakeCanvas.getContext('2d');
+const snakeScoreEl = document.getElementById('snake-score');
+let snakeObj = null, snakeNextDir = {x:1,y:0};
+let foodPulse = 0;
+function snakeFood(snake){
+  let f;
+  do { f = { x: Math.floor(Math.random()*(snakeCanvas.width/SNAKE_SIZE)), y: Math.floor(Math.random()*(snakeCanvas.height/SNAKE_SIZE)) }; }
+  while (snake.some(s => s.x === f.x && s.y === f.y));
+  return f;
+}
+function drawSnake(g){
+  const c = snakeCtx;
+  const cols = snakeCanvas.width/SNAKE_SIZE, rows = snakeCanvas.height/SNAKE_SIZE;
+  c.fillStyle = '#0a0408'; c.fillRect(0,0,snakeCanvas.width,snakeCanvas.height);
+  c.strokeStyle = 'rgba(220,60,60,.06)'; c.lineWidth = 1;
+  for (let i = 0; i <= cols; i++){ c.beginPath(); c.moveTo(i*SNAKE_SIZE,0); c.lineTo(i*SNAKE_SIZE,snakeCanvas.height); c.stroke(); }
+  for (let j = 0; j <= rows; j++){ c.beginPath(); c.moveTo(0,j*SNAKE_SIZE); c.lineTo(snakeCanvas.width,j*SNAKE_SIZE); c.stroke(); }
+  
+  foodPulse += 0.1;
+  const fSize = SNAKE_SIZE/2 - 3 + Math.sin(foodPulse)*1.5;
+  c.beginPath(); c.arc(g.food.x*SNAKE_SIZE+SNAKE_SIZE/2, g.food.y*SNAKE_SIZE+SNAKE_SIZE/2, fSize, 0, Math.PI*2);
+  c.fillStyle = '#fbbf24'; c.shadowBlur = 18; c.shadowColor = '#fbbf24'; c.fill(); c.shadowBlur = 0;
+  
+  // Соединенное тело
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  for(let i=1; i<g.snake.length; i++){
+    const s1 = g.snake[i-1];
+    const s2 = g.snake[i];
+    const t = i/g.snake.length;
+    c.beginPath();
+    c.moveTo(s1.x*SNAKE_SIZE + SNAKE_SIZE/2, s1.y*SNAKE_SIZE + SNAKE_SIZE/2);
+    c.lineTo(s2.x*SNAKE_SIZE + SNAKE_SIZE/2, s2.y*SNAKE_SIZE + SNAKE_SIZE/2);
+    c.strokeStyle = `hsl(0, ${85-t*30}%, ${55-t*15}%)`;
+    c.lineWidth = SNAKE_SIZE - 4;
+    c.stroke();
+  }
+  
+  const head = g.snake[0];
+  c.fillStyle = '#f87171';
+  c.shadowBlur = 20; c.shadowColor = '#f87171';
+  c.beginPath(); c.roundRect(head.x*SNAKE_SIZE+2, head.y*SNAKE_SIZE+2, SNAKE_SIZE-4, SNAKE_SIZE-4, 8); c.fill(); c.shadowBlur = 0;
+  
+  // Глаза
+  c.fillStyle = '#000';
+  c.beginPath(); c.arc(head.x*SNAKE_SIZE + SNAKE_SIZE/2 - 3, head.y*SNAKE_SIZE + SNAKE_SIZE/2 - 2, 2, 0, Math.PI*2); c.fill();
+  c.beginPath(); c.arc(head.x*SNAKE_SIZE + SNAKE_SIZE/2 + 3, head.y*SNAKE_SIZE + SNAKE_SIZE/2 - 2, 2, 0, Math.PI*2); c.fill();
+
+  if (!g.alive){
+    c.fillStyle = 'rgba(10,4,8,.8)'; c.fillRect(0,0,snakeCanvas.width,snakeCanvas.height);
+    c.fillStyle = '#f87171'; c.font = 'bold 30px Segoe UI'; c.textAlign = 'center';
+    c.fillText('GAME OVER', snakeCanvas.width/2, snakeCanvas.height/2-8);
+    c.fillStyle = '#fca5a5'; c.font = '16px Segoe UI';
+    c.fillText('Счёт: ' + g.score, snakeCanvas.width/2, snakeCanvas.height/2+26);
+  }
+}
+function snakeTick(g){
+  if (!g.alive) return;
+  g.dir = snakeNextDir;
+  const head = { x: g.snake[0].x + g.dir.x, y: g.snake[0].y + g.dir.y };
+  const cols = snakeCanvas.width/SNAKE_SIZE, rows = snakeCanvas.height/SNAKE_SIZE;
+  if (head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows){ g.alive = false; drawSnake(g); return; }
+  if (g.snake.some(s => s.x === head.x && s.y === head.y)){ g.alive = false; drawSnake(g); return; }
+  g.snake.unshift(head);
+  if (head.x === g.food.x && head.y === g.food.y){ g.score += 10; snakeScoreEl.textContent = 'Счёт: ' + g.score; g.food = snakeFood(g.snake); }
+  else g.snake.pop();
+  drawSnake(g);
+}
+function initSnake(){
+  if (snakeInterval){ clearInterval(snakeInterval); snakeInterval = null; }
+  const snake = [{x:8,y:10},{x:7,y:10},{x:6,y:10}];
+  const g = { snake, dir:{x:1,y:0}, food: snakeFood(snake), score:0, alive:true };
+  snakeObj = g; snakeNextDir = {x:1,y:0}; snakeScoreEl.textContent = 'Счёт: 0';
+  drawSnake(g); snakeInterval = setInterval(() => snakeTick(g), 110);
+}
+document.getElementById('snake-restart').addEventListener('click', initSnake);
+document.addEventListener('keydown', e => {
+  if (currentGame !== 'snake' || !snakeObj) return;
+  const k = e.key.toLowerCase(); let d = null;
+  if (k === 'arrowup' || k === 'w') d = {x:0,y:-1};
+  if (k === 'arrowdown' || k === 's') d = {x:0,y:1};
+  if (k === 'arrowleft' || k === 'a') d = {x:-1,y:0};
+  if (k === 'arrowright' || k === 'd') d = {x:1,y:0};
+  if (d){ e.preventDefault(); if (d.x !== -snakeObj.dir.x || d.y !== -snakeObj.dir.y) snakeNextDir = d; }
+});
+
+// Свайпы для змейки
+let touchStartX = 0, touchStartY = 0;
+snakeCanvas.addEventListener('touchstart', e => {
+  if(settings.snakeInput !== 'swipe') return;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, {passive:true});
+snakeCanvas.addEventListener('touchend', e => {
+  if(settings.snakeInput !== 'swipe' || !snakeObj) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  let d = null;
+  if (Math.abs(dx) > Math.abs(dy)) d = dx > 0 ? {x:1,y:0} : {x:-1,y:0};
+  else d = dy > 0 ? {x:0,y:1} : {x:0,y:-1};
+  if (d.x !== -snakeObj.dir.x || d.y !== -snakeObj.dir.y) snakeNextDir = d;
+}, {passive:true});
+
+// D-pad
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!snakeObj) return;
+    let d = null;
+    if(btn.dataset.dir === 'up') d = {x:0,y:-1};
+    if(btn.dataset.dir === 'down') d = {x:0,y:1};
+    if(btn.dataset.dir === 'left') d = {x:-1,y:0};
+    if(btn.dataset.dir === 'right') d = {x:1,y:0};
+    if (d && (d.x !== -snakeObj.dir.x || d.y !== -snakeObj.dir.y)) snakeNextDir = d;
+  });
+});
+
+if (!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+    if (w < 2*r) r = w/2; if (h < 2*r) r = h/2;
+    this.beginPath(); this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r);
+    this.arcTo(x+w,y+h,x,y+h,r); this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r);
+    this.closePath(); return this;
+  };
+}
+
+/* === MAFIA solo === */
+const MS_NAMES = ['Вы','Алекс','Борис','Вера','Глеб'];
+let mafiaState = null;
+const msRole = document.getElementById('ms-role');
+const msCircle = document.getElementById('ms-circle');
+const msLogEl = document.getElementById('ms-log');
+const msActions = document.getElementById('ms-actions');
+
+function initMafia(){
+  document.querySelectorAll('[data-mmode]').forEach(t => t.classList.toggle('active', t.dataset.mmode === 'solo'));
+  document.getElementById('mafia-solo').style.display = '';
+  document.getElementById('mafia-online').style.display = 'none';
+  document.querySelectorAll('[data-mmode]').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('[data-mmode]').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('mafia-solo').style.display = tab.dataset.mmode === 'solo' ? '' : 'none';
+      document.getElementById('mafia-online').style.display = tab.dataset.mmode === 'online' ? '' : 'none';
+      if (tab.dataset.mmode === 'online') showMoScreen('lobby');
+    };
+  });
+  initMafiaSolo();
+  document.getElementById('ms-restart').onclick = initMafiaSolo;
+  document.getElementById('mo-create').onclick = createMoRoom;
+  document.getElementById('mo-join').onclick = () => { const c = document.getElementById('mo-code-input').value.trim(); if (c) joinMoRoom(c); };
+  document.getElementById('mo-leave').onclick = () => leaveMoRoom();
+  document.getElementById('mo-chat-send').onclick = () => sendChatTo('mo');
+  document.getElementById('mo-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('mo'); };
+}
+function initMafiaSolo(){
+  msLogEl.innerHTML = ''; msActions.innerHTML = '';
+  const roles = ['mafia','civilian','civilian','civilian','civilian'].sort(() => Math.random()-.5);
+  mafiaState = {
+    players: MS_NAMES.map((name,i) => ({ id: 'p'+i, name, role: roles[i], alive: true, isYou: i===0 })),
+    phase: 'night', nightVictim: null, winner: null, yourRole: roles[0]
+  };
+  msRole.innerHTML = mafiaState.yourRole === 'mafia'
+    ? '🕵️ Вы — <b style="color:#f87171">МАФИЯ</b>. Убивайте мирных.'
+    : '👤 Вы — <b style="color:#6ee7b7">МИРНЫЙ</b>. Найдите мафию.';
+  msLog('🌙 Ночь. Город засыпает...', 'info');
+  renderMafiaSolo(); renderMafiaSoloActions();
+}
+function renderMafiaSolo(){
+  msCircle.innerHTML = '';
+  const N = mafiaState.players.length;
+  const R = 42;
+  mafiaState.players.forEach((p, i) => {
+    const angle = (i / N) * Math.PI * 2 - Math.PI/2;
+    const x = 50 + R * Math.cos(angle);
+    const y = 50 + R * Math.sin(angle);
+    const seat = document.createElement('div');
+    seat.className = 'seat';
+    if (p.isYou) seat.classList.add('you');
+    if (!p.alive) seat.classList.add('dead');
+    if (mafiaState.phase === 'over'){
+      if (mafiaState.winner === 'mafia' && p.role === 'mafia') seat.classList.add('mafia-win');
+      if (mafiaState.winner === 'civilians' && p.role !== 'mafia' && p.alive) seat.classList.add('civ-win');
+    }
+    seat.style.left = x + '%'; seat.style.top = y + '%';
+    seat.innerHTML = '<div>' + p.name.substring(0,6) + '</div>' +
+      (p.isYou ? '<div class="role-label">' + (p.role === 'mafia' ? 'мафия' : 'мирный') + '</div>' : '');
+    msCircle.appendChild(seat);
+  });
+}
+function mafiaSoloLog(text, cls){
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  d.textContent = text; msLogEl.prepend(d);
+}
+const msAlive = () => mafiaState.players.filter(p => p.alive);
+const msAliveMafia = () => mafiaState.players.filter(p => p.alive && p.role === 'mafia');
+const msAliveCiv = () => mafiaState.players.filter(p => p.alive && p.role !== 'mafia');
+function renderMafiaSoloActions(){
+  msActions.innerHTML = '';
+  if (mafiaState.phase === 'over') return;
+  const you = mafiaState.players[0]; if (!you.alive) return;
+  if (mafiaState.phase === 'night'){
+    if (you.role === 'mafia'){
+      mafiaSoloLog('Выберите жертву:', 'info');
+      msAlive().filter(p => !p.isYou).forEach(p => {
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = '🔪 ' + p.name;
+        b.onclick = () => { mafiaState.nightVictim = p; resolveMafiaSoloNight(); };
+        msActions.appendChild(b);
+      });
+    } else {
+      mafiaSoloLog('Мафия выбирает жертву...', 'info');
+      const targets = msAliveCiv().filter(p => !p.isYou || msAliveCiv().length > 1);
+      const victim = targets.length ? targets[Math.floor(Math.random()*targets.length)] : you;
+      mafiaState.nightVictim = victim;
+      setTimeout(() => { if (currentGame === 'mafia' && mafiaState && mafiaState.phase === 'night') resolveMafiaSoloNight(); }, 800);
+    }
+  }
+  if (mafiaState.phase === 'day'){
+    mafiaSoloLog('Голосование:', 'info');
+    msAlive().filter(p => !p.isYou).forEach(p => {
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = '⚖️ ' + p.name;
+      b.onclick = () => resolveMafiaSoloVote(p);
+      msActions.appendChild(b);
+    });
+    const ab = document.createElement('button'); ab.className = 'mafia-btn'; ab.textContent = '🤷 Воздержаться';
+    ab.onclick = () => resolveMafiaSoloVote(null); msActions.appendChild(ab);
+  }
+}
+function resolveMafiaSoloNight(){
+  const v = mafiaState.nightVictim;
+  if (v){ v.alive = false; mafiaSoloLog('💀 Убит: ' + v.name, 'danger'); }
+  else mafiaSoloLog('🌅 Без жертв.', 'good');
+  mafiaState.nightVictim = null;
+  if (checkMafiaSoloWin()) return;
+  mafiaState.phase = 'day';
+  renderMafiaSolo(); renderMafiaSoloActions();
+}
+function resolveMafiaSoloVote(target){
+  if (target){ target.alive = false;
+    mafiaSoloLog('⚖️ Посажен: ' + target.name + (target.role === 'mafia' ? ' — МАФИЯ!' : ' — мирный.'), target.role === 'mafia' ? 'good' : 'danger');
+  } else mafiaSoloLog('Воздержались.', 'info');
+  if (checkMafiaSoloWin()) return;
+  mafiaState.phase = 'night';
+  mafiaSoloLog('🌙 Новая ночь...', 'info');
+  renderMafiaSolo(); renderMafiaSoloActions();
+}
+function checkMafiaSoloWin(){
+  if (msAliveMafia().length === 0){
+    mafiaState.phase = 'over'; mafiaState.winner = 'civilians';
+    mafiaSoloLog('🎉 Город победил!', 'good');
+    renderMafiaSolo(); msActions.innerHTML = ''; return true;
+  }
+  if (msAliveCiv().length === 0){
+    mafiaState.phase = 'over'; mafiaState.winner = 'mafia';
+    mafiaSoloLog('💀 Мафия победила.', 'danger');
+    renderMafiaSolo(); msActions.innerHTML = ''; return true;
+  }
+  return false;
+}
+
+/* === MAFIA online === */
+const moCircle = document.getElementById('mo-circle');
+const moLogEl = document.getElementById('mo-log');
+const moActions = document.getElementById('mo-actions');
+const moRole = document.getElementById('mo-role');
+const moPhase = document.getElementById('mo-phase');
+function showMoScreen(name){
+  document.getElementById('mo-lobby').style.display = name === 'lobby' ? '' : 'none';
+  document.getElementById('mo-room').style.display = name === 'room' ? '' : 'none';
+}
+async function createMoRoom(){
+  const err = document.getElementById('mo-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'mafia', status: 'lobby', createdAt: Date.now(),
+      players: { p1: { name: 'Игрок 1', alive: true, role: null } },
+      hostId: 'p1', winner: null, nightVictim: null, votes: {}
+    });
+    enterMoRoom(fb, code, 'p1', 'Игрок 1');
+  } catch(e){ err.textContent = e.message; }
+}
+async function joinMoRoom(code){
+  const err = document.getElementById('mo-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    code = code.toUpperCase().trim();
+    if (code.length !== 5) throw new Error('Код: 5 символов');
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'mafia') throw new Error('Комната не найдена');
+    if (data.status !== 'lobby') throw new Error('Игра уже началась');
+    const players = data.players || {};
+    const ids = Object.keys(players);
+    if (ids.length >= 8) throw new Error('Комната полна (8 макс)');
+    const nextId = 'p' + (ids.length + 1);
+    const name = 'Игрок ' + (ids.length + 1);
+    await fb.set(fb.ref('rooms/' + code + '/players/' + nextId), { name, alive: true, role: null });
+    enterMoRoom(fb, code, nextId, name);
+  } catch(e){ err.textContent = e.message; }
+}
+function enterMoRoom(fb, code, role, name){
+  window._moOnline = { code, role, name, unsub: null, chatUnsub: null };
+  document.getElementById('mo-room-code').textContent = code;
+  showMoScreen('room');
+  window._moOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !window._moOnline) return;
+    renderMoRoom(data, role);
+  });
+  setupChat('mo', code, name);
+}
+function renderMoRoom(data, myId){
+  const players = data.players || {};
+  const ids = Object.keys(players);
+  moCircle.innerHTML = '';
+  const N = ids.length;
+  const R = 42;
+  ids.forEach((pid, i) => {
+    const p = players[pid];
+    const angle = (i / N) * Math.PI * 2 - Math.PI/2;
+    const x = 50 + R * Math.cos(angle);
+    const y = 50 + R * Math.sin(angle);
+    const seat = document.createElement('div');
+    seat.className = 'seat';
+    if (pid === myId) seat.classList.add('you');
+    if (!p.alive) seat.classList.add('dead');
+    if (data.status === 'finished'){
+      if (data.winner === 'mafia' && p.role === 'mafia') seat.classList.add('mafia-win');
+      if (data.winner === 'civilians' && p.role !== 'mafia' && p.alive) seat.classList.add('civ-win');
+    }
+    seat.style.left = x + '%'; seat.style.top = y + '%';
+    seat.innerHTML = '<div>' + escapeHtml(p.name).substring(0,8) + '</div>' + (pid === myId ? '<div class="role-label">вы</div>' : '');
+    moCircle.appendChild(seat);
+  });
+  const me = players[myId];
+  if (!me) return;
+  if (data.status === 'lobby'){
+    moRole.innerHTML = '🕯️ Лобби — нажмите «Старт», когда все зайдут.';
+  } else if (me.role === 'mafia'){
+    moRole.innerHTML = '🕵️ Вы — <b style="color:#f87171">МАФИЯ</b>.';
+  } else if (me.role === 'civilian'){
+    moRole.innerHTML = '👤 Вы — <b style="color:#6ee7b7">МИРНЫЙ</b>.';
+  } else if (data.status === 'finished'){
+    moRole.innerHTML = data.winner === 'mafia'
+      ? '💀 <b style="color:#f87171">Мафия победила.</b>'
+      : '🎉 <b style="color:#6ee7b7">Город победил!</b>';
+  } else {
+    moRole.innerHTML = '';
+  }
+  if (data.status === 'lobby') moPhase.textContent = 'Игроков: ' + ids.length + ' (нужно 4+)';
+  else if (data.status === 'night') moPhase.textContent = '🌙 Ночь';
+  else if (data.status === 'day') moPhase.textContent = '☀️ День — голосование';
+  else if (data.status === 'finished') moPhase.textContent = 'Игра окончена';
+  moActions.innerHTML = '';
+  if (data.status === 'lobby'){
+    const isHost = data.hostId === myId;
+    if (isHost){
+      if (ids.length < 4){
+        const b = document.createElement('button'); b.className = 'mafia-btn'; b.textContent = 'Нужно 4+ игрока';
+        b.disabled = true; moActions.appendChild(b);
+      } else {
+        const b = document.createElement('button'); b.className = 'mafia-btn'; b.textContent = '▶️ Начать игру';
+        b.onclick = startMoGame; moActions.appendChild(b);
+      }
+    } else {
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = 'Ждём хоста...'; b.disabled = true; moActions.appendChild(b);
+    }
+    return;
+  }
+  if (data.status === 'night'){
+    if (!me.alive){ moPhase.textContent = '🌙 Ночь (вы мертвы)'; }
+    else if (me.role === 'mafia'){
+      if (data.nightVictim){
+        moPhase.textContent = '🌙 Ждём остальных...';
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = 'Жертва выбрана'; b.disabled = true; moActions.appendChild(b);
+      } else {
+        ids.forEach(pid => {
+          const p = players[pid];
+          if (pid === myId || !p.alive) return;
+          const b = document.createElement('button'); b.className = 'mafia-btn';
+          b.textContent = '🔪 ' + p.name;
+          b.onclick = () => moNightPick(pid);
+          moActions.appendChild(b);
+        });
+      }
+    } else {
+      moPhase.textContent = '🌙 Мафия выбирает жертву...';
+    }
+    return;
+  }
+  if (data.status === 'day'){
+    if (!me.alive){ moPhase.textContent = '☀️ День (вы мертвы — наблюдаете)'; return; }
+    const myVote = data.votes && data.votes[myId];
+    if (myVote){
+      moPhase.textContent = '☀️ Ваш голос: ' + (players[myVote] ? players[myVote].name : '?') + '. Ждём остальных...';
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = 'Голос отдан'; b.disabled = true; moActions.appendChild(b);
+    } else {
+      moPhase.textContent = '☀️ Голосуйте, кого посадить:';
+      ids.forEach(pid => {
+        const p = players[pid];
+        if (pid === myId || !p.alive) return;
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = '⚖️ ' + p.name;
+        b.onclick = () => moVote(pid); moActions.appendChild(b);
+      });
+      const ab = document.createElement('button'); ab.className = 'mafia-btn'; ab.textContent = '🤷 Воздержаться';
+      ab.onclick = () => moVote('abstain'); moActions.appendChild(ab);
+    }
+    return;
+  }
+}
+async function startMoGame(){
+  if (!FB || !window._moOnline) return;
+  const code = window._moOnline.code;
+  await FB.runTransaction(FB.ref('rooms/' + code), (data) => {
+    if (!data || data.status !== 'lobby') return;
+    const ids = Object.keys(data.players || {});
+    if (ids.length < 4) return;
+    const mafiaIdx = Math.floor(Math.random() * ids.length);
+    ids.forEach((pid, i) => {
+      data.players[pid].role = i === mafiaIdx ? 'mafia' : 'civilian';
+      data.players[pid].alive = true;
+    });
+    data.status = 'night'; data.nightVictim = null; data.votes = {};
+    return data;
+  });
+}
+async function moNightPick(targetId){
+  if (!FB || !window._moOnline) return;
+  await FB.set(FB.ref('rooms/' + window._moOnline.code + '/nightVictim'), targetId);
+}
+async function moVote(targetId){
+  if (!FB || !window._moOnline) return;
+  await FB.set(FB.ref('rooms/' + window._moOnline.code + '/votes/' + window._moOnline.role), targetId);
+}
+async function moMaybeAdvance(data){
+  if (!FB || !window._moOnline) return;
+  const code = window._moOnline.code;
+  if (data.status === 'night' && data.nightVictim){
+    await FB.runTransaction(FB.ref('rooms/' + code), (d) => {
+      if (!d || d.status !== 'night' || !d.nightVictim) return;
+      const victim = d.nightVictim;
+      if (d.players[victim]) d.players[victim].alive = false;
+      d.nightVictim = null; d.votes = {};
+      const aliveMafia = Object.values(d.players).filter(p => p.alive && p.role === 'mafia').length;
+      const aliveCiv = Object.values(d.players).filter(p => p.alive && p.role === 'civilian').length;
+      if (aliveMafia === 0){ d.status = 'finished'; d.winner = 'civilians'; }
+      else if (aliveCiv === 0){ d.status = 'finished'; d.winner = 'mafia'; }
+      else d.status = 'day';
+      return d;
+    });
+    return;
+  }
+  if (data.status === 'day'){
+    const aliveIds = Object.keys(data.players).filter(pid => data.players[pid].alive);
+    const votedIds = Object.keys(data.votes || {});
+    const allVoted = aliveIds.every(pid => votedIds.includes(pid));
+    if (!allVoted) return;
+    await FB.runTransaction(FB.ref('rooms/' + code), (d) => {
+      if (!d || d.status !== 'day') return;
+      const aliveIds2 = Object.keys(d.players).filter(pid => d.players[pid].alive);
+      const votedIds2 = Object.keys(d.votes || {});
+      if (!aliveIds2.every(pid => votedIds2.includes(pid))) return;
+      const tally = {};
+      Object.entries(d.votes).forEach(([voter, target]) => {
+        if (target === 'abstain') return;
+        tally[target] = (tally[target] || 0) + 1;
+      });
+      let maxV = 0, maxT = [];
+      Object.entries(tally).forEach(([t, n]) => {
+        if (n > maxV){ maxV = n; maxT = [t]; }
+        else if (n === maxV) maxT.push(t);
+      });
+      if (maxT.length){
+        const target = maxT[Math.floor(Math.random() * maxT.length)];
+        if (d.players[target]) d.players[target].alive = false;
+      }
+      d.votes = {};
+      const aliveMafia2 = Object.values(d.players).filter(p => p.alive && p.role === 'mafia').length;
+      const aliveCiv2 = Object.values(d.players).filter(p => p.alive && p.role === 'civilian').length;
+      if (aliveMafia2 === 0){ d.status = 'finished'; d.winner = 'civilians'; }
+      else if (aliveCiv2 === 0){ d.status = 'finished'; d.winner = 'mafia'; }
+      else d.status = 'night';
+      return d;
+    });
+  }
+}
+const _origRenderMoRoom = renderMoRoom;
+renderMoRoom = function(data, myId){
+  _origRenderMoRoom(data, myId);
+  moMaybeAdvance(data).catch(e => console.error(e));
+};
+async function leaveMoRoom(){
+  if (FB && window._moOnline){
+    try {
+      await FB.set(FB.ref('rooms/' + window._moOnline.code + '/players/' + window._moOnline.role), null);
+      await FB.set(FB.ref('rooms/' + window._moOnline.code + '/status'), 'finished');
+    } catch(e){}
+  }
+  cleanupOnline('mo');
+  showMoScreen('lobby');
+  document.getElementById('mo-code-input').value = '';
+  document.getElementById('mo-error').textContent = '';
+}
+
+/* === ZOMBIE === */
+let zombieGame = null;
+function initZombie(){
+  document.getElementById('z-plot').style.display = '';
+  document.getElementById('z-play').style.display = 'none';
+  document.getElementById('z-start').onclick = startZombie;
+  document.getElementById('z-restart').onclick = () => {
+    if (zombieGame) zombieGame.stop();
+    zombieGame = null;
+    document.getElementById('z-plot').style.display = '';
+    document.getElementById('z-play').style.display = 'none';
+  };
+}
+function startZombie(){
+  document.getElementById('z-plot').style.display = 'none';
+  document.getElementById('z-play').style.display = '';
+  const cnv = document.getElementById('zombie-canvas');
+  const zctx = cnv.getContext('2d');
+  const W = cnv.width, H = cnv.height;
+  const player = { x: W/2, y: H/2, r: 12, hp: 100, maxHp: 100, speed: 2.6 };
+  let zombies = [], bullets = [], blood = [];
+  let wave = 1, kills = 0;
+  let alive = true, isPaused = false;
+  let rafId = null;
+  let keys = {};
+  let lastShot = 0;
+  let mouseX = player.x, mouseY = player.y;
+  let shakeT = 0;
+  const TOTAL_WAVES = 5;
+
+  // Touch logic
+  let joyActive = false, joyId = null, joyCX = 0, joyCY = 0, joyMax = 40;
+  let moveVec = {x:0, y:0};
+  const joyEl = document.getElementById('z-joy');
+  const knobEl = document.getElementById('z-joy-knob');
+  const fireBtn = document.getElementById('z-fire');
+
+  function resetJoy() {
+    joyActive = false; joyId = null; moveVec = {x:0, y:0};
+    if(knobEl) knobEl.style.transform = 'translate(-50%, -50%)';
+  }
+
+  if (joyEl) {
+    joyEl.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyActive = true; joyId = t.identifier;
+      const rect = joyEl.getBoundingClientRect();
+      joyCX = rect.left + rect.width/2;
+      joyCY = rect.top + rect.height/2;
+      joyMax = rect.width/2;
+    }, {passive:false});
+    joyEl.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (!joyActive) return;
+      for(let i=0; i<e.touches.length; i++){
+        if(e.touches[i].identifier === joyId){
+          const t = e.touches[i];
+          let dx = t.clientX - joyCX;
+          let dy = t.clientY - joyCY;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          const max = joyMax;
+          if (dist > max) { dx = dx/dist*max; dy = dy/dist*max; }
+          if(knobEl) knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+          moveVec = { x: dx/max, y: dy/max };
+        }
+      }
+    }, {passive:false});
+    const endJoy = e => {
+      for(let i=0; i<e.changedTouches.length; i++){
+        if(e.changedTouches[i].identifier === joyId) resetJoy();
+      }
+    };
+    joyEl.addEventListener('touchend', endJoy);
+    joyEl.addEventListener('touchcancel', endJoy);
+  }
+
+  if (fireBtn) {
+    fireBtn.addEventListener('touchstart', e => {
+      e.preventDefault();
+      shootNearest();
+    }, {passive:false});
+  }
+
+  function resetWave(n){
+    wave = n;
+    const count = 2 + n * 2;
+    for (let i = 0; i < count; i++){
+      const side = Math.floor(Math.random() * 4);
+      let x, y;
+      if (side === 0){ x = Math.random() * W; y = -20; }
+      else if (side === 1){ x = W + 20; y = Math.random() * H; }
+      else if (side === 2){ x = Math.random() * W; y = H + 20; }
+      else { x = -20; y = Math.random() * H; }
+      zombies.push({
+        x, y, r: 10 + Math.random() * 3,
+        speed: 0.7 + Math.random() * 0.6 + n * 0.05,
+        wound: Math.random() < 0.7 ? { a: Math.random() * Math.PI * 2, d: Math.random() * 6 } : null,
+        wobble: Math.random()*Math.PI*2
+      });
+    }
+    document.getElementById('z-wave').textContent = n + '/' + TOTAL_WAVES;
+  }
+  resetWave(1);
+
+  function keydown(e){
+    keys[e.key.toLowerCase()] = true;
+    if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+  }
+  function keyup(e){ keys[e.key.toLowerCase()] = false; }
+  document.addEventListener('keydown', keydown);
+  document.addEventListener('keyup', keyup);
+  
+  cnv.onmousemove = (e) => {
+    const r = cnv.getBoundingClientRect();
+    mouseX = (e.clientX - r.left) * (cnv.width / r.width);
+    mouseY = (e.clientY - r.top) * (cnv.height / r.height);
+  };
+  
+  const doShoot = (tx, ty) => {
+    if (Date.now() - lastShot < 180) return;
+    lastShot = Date.now();
+    const dx = tx - player.x, dy = ty - player.y;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    bullets.push({ x: player.x, y: player.y, vx: dx/len * 11, vy: dy/len * 11, trail: [] });
+  };
+  
+  function shootNearest() {
+    let nearest = null, minD = Infinity;
+    zombies.forEach(z => {
+      const d = Math.hypot(z.x - player.x, z.y - player.y);
+      if (d < minD) { minD = d; nearest = z; }
+    });
+    if (nearest) doShoot(nearest.x, nearest.y);
+    else doShoot(mouseX, mouseY);
+  }
+
+  cnv.onmousedown = (e) => {
+    const r = cnv.getBoundingClientRect();
+    const mx = (e.clientX - r.left) * (cnv.width / r.width);
+    const my = (e.clientY - r.top) * (cnv.height / r.height);
+    doShoot(mx, my);
+  };
+  cnv.ontouchstart = (e) => {
+    e.preventDefault();
+    const r = cnv.getBoundingClientRect();
+    const t = e.changedTouches[0];
+    const mx = (t.clientX - r.left) * (cnv.width / r.width);
+    const my = (t.clientY - r.top) * (cnv.height / r.height);
+    doShoot(mx, my);
+  };
+
+  function update(){
+    if (!alive || isPaused) return;
+    let dx = 0, dy = 0;
+    if (keys['w'] || keys['arrowup']) dy -= 1;
+    if (keys['s'] || keys['arrowdown']) dy += 1;
+    if (keys['a'] || keys['arrowleft']) dx -= 1;
+    if (keys['d'] || keys['arrowright']) dx += 1;
+    
+    if (moveVec.x !== 0 || moveVec.y !== 0) {
+      dx += moveVec.x; dy += moveVec.y;
+    }
+    
+    if (dx || dy){
+      const l = Math.sqrt(dx*dx + dy*dy);
+      player.x += dx/l * player.speed; player.y += dy/l * player.speed;
+      player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+      player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+    }
+    
+    bullets.forEach(b => { 
+      b.x += b.vx; b.y += b.vy; 
+      if (settings.glow) {
+        b.trail.push({x:b.x, y:b.y});
+        if (b.trail.length > 5) b.trail.shift();
+      }
+    });
+    bullets = bullets.filter(b => b.x > -20 && b.x < W+20 && b.y > -20 && b.y < H+20);
+    
+    zombies.forEach(z => {
+      const ddx = player.x - z.x, ddy = player.y - z.y;
+      const dl = Math.sqrt(ddx*ddx + ddy*ddy) || 1;
+      z.wobble += 0.15;
+      const wb = Math.sin(z.wobble) * 1.5;
+      z.x += ddx/dl * z.speed + wb*0.2; 
+      z.y += ddy/dl * z.speed;
+    });
+    
+    zombies = zombies.filter(z => {
+      for (let i = 0; i < bullets.length; i++){
+        const b = bullets[i];
+        const d = Math.hypot(b.x - z.x, b.y - z.y);
+        if (d < z.r + 3){
+          bullets.splice(i, 1);
+          if (settings.blood) {
+            for (let k = 0; k < 8; k++){
+              blood.push({ x: z.x, y: z.y, r: 3 + Math.random()*4,
+                vx: (Math.random()-.5)*2, vy: (Math.random()-.5)*2, a: 1 });
+            }
+          }
+          kills++; document.getElementById('z-kills').textContent = kills;
+          return false;
+        }
+      }
+      return true;
+    });
+    
+    zombies.forEach(z => {
+      const d = Math.hypot(z.x - player.x, z.y - player.y);
+      if (d < z.r + player.r && !z.hitCooldown){
+        player.hp -= 15; z.hitCooldown = 40;
+        if (settings.shake) shakeT = 15;
+        if (player.hp < 0) player.hp = 0;
+      }
+      if (z.hitCooldown) z.hitCooldown--;
+    });
+    
+    blood.forEach(b => { b.x += b.vx; b.y += b.vy; b.a -= 0.02; });
+    blood = blood.filter(b => b.a > 0);
+    
+    document.getElementById('z-hp-num').textContent = Math.max(0, Math.round(player.hp));
+    document.getElementById('z-hp-fill').style.width = Math.max(0, player.hp) + '%';
+    
+    if (player.hp <= 0){ alive = false; draw(); return; }
+    if (zombies.length === 0){
+      if (wave >= TOTAL_WAVES){ alive = false; draw(); return; }
+      wave++; resetWave(wave);
+    }
+  }
+  
+  function draw(){
+    zctx.fillStyle = '#0a0404'; zctx.fillRect(0, 0, W, H);
+    zctx.save();
+    if (shakeT > 0) {
+      zctx.translate(Math.random()*shakeT - shakeT/2, Math.random()*shakeT - shakeT/2);
+      shakeT--;
+    }
+
+    zctx.strokeStyle = 'rgba(120,30,30,.1)'; zctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40){ zctx.beginPath(); zctx.moveTo(x,0); zctx.lineTo(x,H); zctx.stroke(); }
+    for (let y = 0; y < H; y += 40){ zctx.beginPath(); zctx.moveTo(0,y); zctx.lineTo(W,y); zctx.stroke(); }
+    
+    blood.forEach(b => {
+      zctx.globalAlpha = b.a;
+      zctx.beginPath(); zctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+      zctx.fillStyle = '#8b1a1a'; zctx.fill();
+    });
+    zctx.globalAlpha = 1;
+    
+    zombies.forEach(z => {
+      zctx.beginPath(); zctx.arc(z.x, z.y, z.r, 0, Math.PI*2);
+      const grad = zctx.createRadialGradient(z.x - z.r*.3, z.y - z.r*.3, 2, z.x, z.y, z.r);
+      grad.addColorStop(0, '#dc2626'); grad.addColorStop(.6, '#8b1a1a'); grad.addColorStop(1, '#4a0a0a');
+      zctx.fillStyle = grad; zctx.fill();
+      zctx.strokeStyle = 'rgba(255,80,80,.6)'; zctx.lineWidth = 1.5; zctx.stroke();
+      if (z.wound){
+        const wx = z.x + Math.cos(z.wound.a) * z.wound.d;
+        const wy = z.y + Math.sin(z.wound.a) * z.wound.d;
+        zctx.beginPath(); zctx.arc(wx, wy, 2, 0, Math.PI*2);
+        zctx.fillStyle = '#2a0505'; zctx.fill();
+      }
+    });
+    
+    bullets.forEach(b => {
+      if (settings.glow && b.trail) {
+        b.trail.forEach((pt, i) => {
+          zctx.beginPath(); zctx.arc(pt.x, pt.y, 3, 0, Math.PI*2);
+          zctx.fillStyle = `rgba(251,191,36,${i/5})`; zctx.fill();
+        });
+      }
+      zctx.beginPath(); zctx.arc(b.x, b.y, 3, 0, Math.PI*2);
+      zctx.fillStyle = '#fbbf24'; zctx.shadowBlur = settings.glow?12:0; zctx.shadowColor = '#fbbf24';
+      zctx.fill(); zctx.shadowBlur = 0;
+    });
+    
+    zctx.beginPath(); zctx.arc(player.x, player.y, player.r, 0, Math.PI*2);
+    const pgrad = zctx.createRadialGradient(player.x - 4, player.y - 4, 2, player.x, player.y, player.r);
+    pgrad.addColorStop(0, '#fef3c7'); pgrad.addColorStop(1, '#f59e0b');
+    zctx.fillStyle = pgrad;
+    zctx.shadowBlur = settings.glow?24:0; zctx.shadowColor = '#f59e0b';
+    zctx.fill(); zctx.shadowBlur = 0;
+    zctx.strokeStyle = 'rgba(251,191,36,.9)'; zctx.lineWidth = 2; zctx.stroke();
+    
+    if (!alive){
+      zctx.fillStyle = 'rgba(10,4,4,.85)'; zctx.fillRect(0,0,W,H);
+      zctx.textAlign = 'center';
+      if (player.hp <= 0){
+        zctx.fillStyle = '#f87171'; zctx.font = 'bold 38px Segoe UI';
+        zctx.fillText('ВЫ ПОГИБЛИ', W/2, H/2 - 10);
+        zctx.fillStyle = '#fca5a5'; zctx.font = '18px Segoe UI';
+        zctx.fillText('Волна: ' + wave + ' · Убито: ' + kills, W/2, H/2 + 30);
+      } else {
+        zctx.fillStyle = '#6ee7b7'; zctx.font = 'bold 34px Segoe UI';
+        zctx.fillText('ЭВАКУАЦИЯ!', W/2, H/2 - 10);
+        zctx.fillStyle = '#fca5a5'; zctx.font = '18px Segoe UI';
+        zctx.fillText('Все волны пройдены. Убито: ' + kills, W/2, H/2 + 30);
+      }
+    }
+    zctx.restore();
+  }
+  
+  function loop(){
+    if (!zombieGame) return;
+    update(); draw();
+    rafId = requestAnimationFrame(loop);
+  }
+  
+  zombieGame = {
+    stop(){
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('keydown', keydown);
+      document.removeEventListener('keyup', keyup);
+      cnv.onmousemove = null; cnv.onmousedown = null; cnv.ontouchstart = null;
+      if(joyEl) joyEl.replaceWith(joyEl.cloneNode(true)); // clear listeners
+      if(fireBtn) fireBtn.replaceWith(fireBtn.cloneNode(true));
+    },
+    pause() { isPaused = true; },
+    resume() { isPaused = false; }
+  };
+  loop();
+}
+
+/* === ROULETTE === */
+const rouletteCylinder = document.getElementById('roulette-cylinder');
+const rouletteStatus = document.getElementById('roulette-status');
+let rsState = null;
+function initRoulette(){
+  document.querySelectorAll('[data-rmode]').forEach(t => t.classList.toggle('active', t.dataset.rmode === 'solo'));
+  document.getElementById('roulette-solo').style.display = '';
+  document.getElementById('roulette-online').style.display = 'none';
+  document.querySelectorAll('[data-rmode]').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('[data-rmode]').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('roulette-solo').style.display = tab.dataset.rmode === 'solo' ? '' : 'none';
+      document.getElementById('roulette-online').style.display = tab.dataset.rmode === 'online' ? '' : 'none';
+      if (tab.dataset.rmode === 'online') showRScreen('lobby');
+    };
+  });
+  initRouletteSolo();
+  document.getElementById('roulette-spin').onclick = spinSolo;
+  document.getElementById('roulette-shoot').onclick = shootSolo;
+  document.getElementById('r-create').onclick = createRouletteRoom;
+  document.getElementById('r-join').onclick = () => { const c = document.getElementById('r-code-input').value.trim(); if (c) joinRouletteRoom(c); };
+  document.getElementById('r-cancel').onclick = () => leaveRouletteRoom();
+  document.getElementById('r-leave').onclick = () => leaveRouletteRoom();
+  document.getElementById('r-shoot-online').onclick = shootOnline;
+  document.getElementById('r-chat-send').onclick = () => sendChatTo('r');
+  document.getElementById('r-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('r'); };
+}
+function showRScreen(name){
+  ['lobby','waiting','play','finished'].forEach(s => {
+    const el = document.getElementById('r-' + s);
+    if (el) el.style.display = (s === name) ? '' : 'none';
+  });
+}
+function initRouletteSolo(){
+  rsState = { bulletChamber: Math.floor(Math.random()*6), currentChamber: 0, spun: false, over: false, turn: 'you' };
+  rouletteStatus.textContent = 'Крутите барабан.'; rouletteStatus.style.color = '';
+  document.getElementById('roulette-shoot').disabled = true;
+  document.getElementById('roulette-spin').disabled = false;
+  renderSoloCylinder();
+}
+function renderSoloCylinder(){
+  rouletteCylinder.innerHTML = '';
+  for (let i = 0; i < 6; i++){
+    const ch = document.createElement('div'); ch.className = 'chamber';
+    if (i < rsState.currentChamber) ch.classList.add('fired');
+    if (i === rsState.bulletChamber && rsState.over){ ch.classList.add('bullet'); ch.textContent = '💥'; }
+    else ch.textContent = i < rsState.currentChamber ? '✕' : (i+1);
+    rouletteCylinder.appendChild(ch);
+  }
+}
+function spinSolo(){
+  if (!rsState || rsState.over) return;
+  rsState.spun = true; rsState.currentChamber = 0; rsState.turn = 'you';
+  rouletteStatus.textContent = 'Ваш ход.'; rouletteStatus.style.color = '';
+  document.getElementById('roulette-shoot').disabled = false;
+  document.getElementById('roulette-spin').disabled = true;
+  renderSoloCylinder();
+}
+function shootSolo(){
+  if (!rsState || !rsState.spun || rsState.over) return;
+  const isBullet = rsState.currentChamber === rsState.bulletChamber;
+  rsState.currentChamber++;
+  if (isBullet){
+    rsState.over = true;
+    document.getElementById('roulette-shoot').disabled = true;
+    document.getElementById('roulette-spin').disabled = false;
+    renderSoloCylinder();
+    if (rsState.turn === 'you'){ rouletteStatus.textContent = '💥 БАМ! Проиграли.'; rouletteStatus.style.color = '#fca5a5'; }
+    else { rouletteStatus.textContent = '💥 Противник проиграл. Победа!'; rouletteStatus.style.color = '#6ee7b7'; }
+    return;
+  }
+  renderSoloCylinder();
+  if (rsState.turn === 'you'){
+    rsState.turn = 'enemy';
+    document.getElementById('roulette-shoot').disabled = true;
+    rouletteStatus.textContent = 'Щёлк... Ход противника.';
+    setTimeout(() => {
+      if (!rsState || rsState.over) return;
+      const b = rsState.currentChamber === rsState.bulletChamber;
+      rsState.currentChamber++;
+      if (b){
+        rsState.over = true; renderSoloCylinder();
+        rouletteStatus.textContent = '💥 Противник проиграл. Победа!'; rouletteStatus.style.color = '#6ee7b7';
+        document.getElementById('roulette-spin').disabled = false; return;
+      }
+      renderSoloCylinder(); rsState.turn = 'you';
+      document.getElementById('roulette-shoot').disabled = false;
+      rouletteStatus.textContent = 'Противник: пусто. Ваш ход.';
+    }, 900);
+  }
+}
+async function createRouletteRoom(){
+  const err = document.getElementById('r-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'roulette', status: 'waiting', createdAt: Date.now(),
+      players: { p1: { name: 'Хост' } },
+      bulletChamber: Math.floor(Math.random()*6),
+      currentChamber: 0, turn: 'p1', winner: null
+    });
+    enterRouletteRoom(fb, code, 'p1', 'Хост');
+  } catch(e){ err.textContent = e.message; }
+}
+async function joinRouletteRoom(code){
+  const err = document.getElementById('r-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    code = code.toUpperCase().trim();
+    if (code.length !== 5) throw new Error('Код: 5 символов');
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'roulette') throw new Error('Комната не найдена');
+    if (data.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/players/p2'), { name: 'Гость' });
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterRouletteRoom(fb, code, 'p2', 'Гость');
+  } catch(e){ err.textContent = e.message; }
+}
+function enterRouletteRoom(fb, code, role, name){
+  window._rOnline = { code, role, name, unsub: null, chatUnsub: null };
+  document.getElementById('r-room-code').textContent = code;
+  showRScreen('waiting');
+  window._rOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !window._rOnline) return;
+    renderRouletteOnline(data, role);
+  });
+  setupChat('r', code, name);
+}
+function renderRouletteOnline(data, role){
+  if (data.status === 'waiting'){ showRScreen('waiting'); return; }
+  if (data.status === 'finished'){
+    showRScreen('finished');
+    const youWon = data.winner === role;
+    const r = document.getElementById('r-result');
+    r.textContent = youWon ? '🎉 Победа!' : '💥 Вы проиграли.';
+    r.style.color = youWon ? '#6ee7b7' : '#fca5a5';
+    return;
+  }
+  showRScreen('play');
+  const cyl = document.getElementById('r-cylinder-online');
+  cyl.innerHTML = '';
+  for (let i = 0; i < 6; i++){
+    const ch = document.createElement('div'); ch.className = 'chamber';
+    if (i < data.currentChamber) ch.classList.add('fired');
+    ch.textContent = i < data.currentChamber ? '✕' : (i+1);
+    cyl.appendChild(ch);
+  }
+  const badge = document.getElementById('r-turn-badge');
+  const yourTurn = data.turn === role;
+  badge.innerHTML = yourTurn
+    ? '<span class="online-status-badge your-turn">🎯 Ваш ход</span>'
+    : '<span class="online-status-badge opp-turn">⏳ Ход соперника</span>';
+  document.getElementById('r-shoot-online').disabled = !yourTurn;
+  document.getElementById('r-status-online').textContent = yourTurn ? 'Нажмите «Выстрелить».' : 'Ждите...';
+}
+async function shootOnline(){
+  if (!FB || !window._rOnline) return;
+  await FB.runTransaction(FB.ref('rooms/' + window._rOnline.code), (data) => {
+    if (!data || data.status !== 'playing' || data.turn !== window._rOnline.role) return;
+    if (data.currentChamber === data.bulletChamber){
+      data.status = 'finished';
+      data.winner = data.turn === 'p1' ? 'p2' : 'p1';
+    } else {
+      data.currentChamber++;
+      data.turn = data.turn === 'p1' ? 'p2' : 'p1';
+    }
+    return data;
+  });
+}
+async function leaveRouletteRoom(){
+  if (FB && window._rOnline){
+    try {
+      await FB.set(FB.ref('rooms/' + window._rOnline.code + '/status'), 'finished');
+      await FB.set(FB.ref('rooms/' + window._rOnline.code + '/winner'), window._rOnline.role === 'p1' ? 'p2' : 'p1');
+    } catch(e){}
+  }
+  cleanupOnline('r');
+  showRScreen('lobby');
+  document.getElementById('r-code-input').value = '';
+  document.getElementById('r-error').textContent = '';
+}
+
+/* === GUESS online === */
+function showGoScreen(name){
+  ['lobby','waiting','play','finished'].forEach(s => {
+    const el = document.getElementById('go-' + s);
+    if (el) el.style.display = (s === name) ? '' : 'none';
+  });
+}
+async function createGoRoom(){
+  const err = document.getElementById('go-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'guess', status: 'waiting', createdAt: Date.now(),
+      players: { p1: { name: 'Хост' } },
+      secret: null, guesser: null, setter: null, log: {}, rounds: 0
+    });
+    enterGoRoom(fb, code, 'p1', 'Хост');
+  } catch(e){ err.textContent = e.message; }
+}
+async function joinGoRoom(code){
+  const err = document.getElementById('go-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    code = code.toUpperCase().trim();
+    if (code.length !== 5) throw new Error('Код: 5 символов');
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'guess') throw new Error('Комната не найдена');
+    if (data.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/players/p2'), { name: 'Гость' });
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    await fb.set(fb.ref('rooms/' + code + '/setter'), 'p1');
+    await fb.set(fb.ref('rooms/' + code + '/guesser'), 'p2');
+    enterGoRoom(fb, code, 'p2', 'Гость');
+  } catch(e){ err.textContent = e.message; }
+}
+function enterGoRoom(fb, code, role, name){
+  window._goOnline = { code, role, name, unsub: null, chatUnsub: null };
+  document.getElementById('go-room-code').textContent = code;
+  showGoScreen('waiting');
+  window._goOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !window._goOnline) return;
+    renderGoRoom(data, role);
+  });
+  setupChat('go', code, name);
+}
+function renderGoRoom(data, role){
+  if (data.status === 'waiting'){ showGoScreen('waiting'); return; }
+  showGoScreen('play');
+  const isSetter = data.setter === role;
+  const info = document.getElementById('go-role-info');
+  info.innerHTML = isSetter
+    ? '<span class="online-status-badge your-turn">🎭 Ты загадываешь</span>'
+    : '<span class="online-status-badge opp-turn">🎯 Ты угадываешь</span>';
+  document.getElementById('go-setter').style.display = isSetter && !data.secret ? '' : 'none';
+  document.getElementById('go-guesser').style.display = (!isSetter && data.secret) ? '' : 'none';
+  const badge = document.getElementById('go-turn-badge');
+  if (isSetter && data.secret) badge.innerHTML = '<span class="online-status-badge opp-turn">⏳ Соперник угадывает...</span>';
+  else if (!isSetter && !data.secret) badge.innerHTML = '<span class="online-status-badge opp-turn">⏳ Соперник загадывает...</span>';
+  else if (!isSetter && data.secret) badge.innerHTML = '<span class="online-status-badge your-turn">🎯 Твой ход</span>';
+  else badge.innerHTML = '';
+  const log = document.getElementById('go-log');
+  log.innerHTML = '';
+  const entries = data.log || {};
+  Object.entries(entries).sort((a,b) => a[1].ts - b[1].ts).forEach(([id, e]) => {
+    const d = document.createElement('div');
+    if (e.type === 'guess'){
+      const v = e.value, s = e.secret;
+      if (v === s){ d.className = 'win'; d.textContent = '🎉 Угадано! Это ' + s; }
+      else if (v > s){ d.className = 'hi'; d.textContent = v + ' — много ↓'; }
+      else { d.className = 'lo'; d.textContent = v + ' — мало ↑'; }
+    } else if (e.type === 'set'){
+      d.className = 'info'; d.textContent = '🎭 Загадано число. Угадывай!';
+    } else if (e.type === 'win'){
+      d.className = 'win'; d.textContent = '🎉 Раунд окончен!';
+    }
+    log.prepend(d);
+  });
+  if (data.secret && data.guesser && Object.keys(data.log||{}).length > 0){
+    const last = Object.values(data.log).sort((a,b) => b.ts - a.ts)[0];
+    if (last && last.type === 'win'){
+      showGoScreen('finished');
+      document.getElementById('go-result').textContent = '🎉 Победа! Соперник угадал.';
+      return;
+    }
+  }
+}
+async function setGoNumber(){
+  if (!FB || !window._goOnline) return;
+  const n = parseInt(document.getElementById('go-number').value, 10);
+  if (isNaN(n) || n < 1 || n > 100) return;
+  const code = window._goOnline.code;
+  await FB.set(FB.ref('rooms/' + code + '/secret'), n);
+  await FB.push(FB.ref('rooms/' + code + '/log'), { type: 'set', ts: Date.now() });
+}
+async function submitGoGuess(){
+  if (!FB || !window._goOnline) return;
+  const v = parseInt(document.getElementById('go-guess').value, 10);
+  if (isNaN(v) || v < 1 || v > 100) return;
+  const code = window._goOnline.code;
+  const snap = await FB.get(FB.ref('rooms/' + code + '/secret'));
+  const secret = snap.val();
+  if (!secret) return;
+  await FB.push(FB.ref('rooms/' + code + '/log'), { type: 'guess', value: v, secret, ts: Date.now() });
+  if (v === secret){
+    await FB.push(FB.ref('rooms/' + code + '/log'), { type: 'win', ts: Date.now() + 1 });
+  }
+  document.getElementById('go-guess').value = '';
+}
+async function leaveGoRoom(){
+  if (FB && window._goOnline){
+    try { await FB.set(FB.ref('rooms/' + window._goOnline.code + '/status'), 'finished'); } catch(e){}
+  }
+  cleanupOnline('go');
+  showGoScreen('lobby');
+  document.getElementById('go-code-input').value = '';
+  document.getElementById('go-error').textContent = '';
+}
+
+/* === XO === */
+function showXOScreen(name){
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('xo-' + s);
+    if (el) el.style.display = (s === name) ? '' : 'none';
+  });
+}
+function initXO(){
+  document.getElementById('xo-create').onclick = createXORoom;
+  document.getElementById('xo-join').onclick = () => { const c = document.getElementById('xo-code-input').value.trim(); if (c) joinXORoom(c); };
+  document.getElementById('xo-cancel').onclick = () => leaveXORoom();
+  document.getElementById('xo-leave').onclick = () => leaveXORoom();
+  document.getElementById('xo-chat-send').onclick = () => sendChatTo('xo');
+  document.getElementById('xo-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('xo'); };
+  showXOScreen('lobby');
+}
+async function createXORoom(){
+  const err = document.getElementById('xo-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'tictactoe', status: 'waiting', createdAt: Date.now(),
+      players: { p1: { name: 'Хост' } },
+      board: [null,null,null,null,null,null,null,null,null],
+      turn: 'p1', winner: null
+    });
+    enterXORoom(fb, code, 'p1', 'Хост');
+  } catch(e){ err.textContent = e.message; }
+}
+async function joinXORoom(code){
+  const err = document.getElementById('xo-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    code = code.toUpperCase().trim();
+    if (code.length !== 5) throw new Error('Код: 5 символов');
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'tictactoe') throw new Error('Комната не найдена');
+    if (data.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/players/p2'), { name: 'Гость' });
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterXORoom(fb, code, 'p2', 'Гость');
+  } catch(e){ err.textContent = e.message; }
+}
+function enterXORoom(fb, code, role, name){
+  window._xoOnline = { code, role, name, unsub: null, chatUnsub: null };
+  document.getElementById('xo-room-code').textContent = code;
+  showXOScreen('waiting');
+  window._xoOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !window._xoOnline) return;
+    renderXO(data, role);
+  });
+  setupChat('xo', code, name);
+}
+function renderXO(data, role){
+  if (data.status === 'waiting'){ showXOScreen('waiting'); return; }
+  showXOScreen('play');
+  const grid = document.getElementById('xo-grid'); grid.innerHTML = '';
+  const winLine = data.status === 'finished' ? getWinLine(data.board) : null;
+  for (let i = 0; i < 9; i++){
+    const cell = document.createElement('div'); cell.className = 'xo-cell';
+    if (data.board[i] === 'X'){ cell.classList.add('taken','x'); cell.textContent = '✕'; }
+    else if (data.board[i] === 'O'){ cell.classList.add('taken','o'); cell.textContent = '○'; }
+    if (winLine && winLine.includes(i)) cell.classList.add('win');
+    cell.onclick = () => { if (!cell.classList.contains('taken') && data.turn === role) makeXOMove(i); };
+    grid.appendChild(cell);
+  }
+  const badge = document.getElementById('xo-turn-badge');
+  const resultEl = document.getElementById('xo-result');
+  if (data.status === 'finished'){
+    if (data.winner === 'draw'){ badge.innerHTML = '<span class="online-status-badge opp-turn">🤝 Ничья</span>'; resultEl.textContent = 'Ничья!'; }
+    else {
+      const youWon = data.winner === role;
+      badge.innerHTML = youWon ? '<span class="online-status-badge win">🏆 Победа!</span>' : '<span class="online-status-badge lose">💀 Проигрыш</span>';
+      resultEl.textContent = youWon ? 'Поздравляем!' : 'В этот раз не вышло.';
+    }
+  } else {
+    badge.innerHTML = data.turn === role
+      ? '<span class="online-status-badge your-turn">🎯 Ваш ход</span>'
+      : '<span class="online-status-badge opp-turn">⏳ Ход соперника</span>';
+    resultEl.textContent = '';
+  }
+}
+async function makeXOMove(i){
+  if (!FB || !window._xoOnline) return;
+  await FB.runTransaction(FB.ref('rooms/' + window._xoOnline.code), (data) => {
+    if (!data || data.status !== 'playing' || data.turn !== window._xoOnline.role) return;
+    if (data.board[i] !== null) return;
+    data.board[i] = window._xoOnline.role === 'p1' ? 'X' : 'O';
+    const w = checkWin(data.board);
+    if (w === 'X'){ data.winner = 'p1'; data.status = 'finished'; }
+    else if (w === 'O'){ data.winner = 'p2'; data.status = 'finished'; }
+    else if (w === 'draw'){ data.winner = 'draw'; data.status = 'finished'; }
+    else data.turn = data.turn === 'p1' ? 'p2' : 'p1';
+    return data;
+  });
+}
+function checkWin(b){
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const [a,b1,c] of L) if (b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a];
+  return b.every(x => x) ? 'draw' : null;
+}
+function getWinLine(b){
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const line of L){ const [a,b1,c] = line; if (b[a] && b[a] === b[b1] && b[a] === b[c]) return line; }
+  return null;
+}
+async function leaveXORoom(){
+  if (FB && window._xoOnline){
+    try { await FB.set(FB.ref('rooms/' + window._xoOnline.code + '/status'), 'finished'); } catch(e){}
+  }
+  cleanupOnline('xo');
+  showXOScreen('lobby');
+  document.getElementById('xo-code-input').value = '';
+  document.getElementById('xo-error').textContent = '';
+}
+
+/* === CHAT === */
+function setupChat(prefix, roomCode, name){
+  const messagesEl = document.getElementById(prefix + '-chat-messages');
+  if (!messagesEl) return;
+  const key = '_' + prefix + 'Online';
+  const state = window[key];
+  if (!state) return;
+  state.chatUnsub = FB.onValue(FB.ref('rooms/' + roomCode + '/chat'), (snap) => {
+    const msgs = snap.val() || {};
+    messagesEl.innerHTML = '';
+    Object.entries(msgs).sort((a,b) => a[1].ts - b[1].ts).forEach(([id, m]) => {
+      const d = document.createElement('div'); d.className = 'chat-msg';
+      d.innerHTML = '<b>' + escapeHtml(m.name) + '</b>' + escapeHtml(m.text);
+      messagesEl.appendChild(d);
+    });
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  });
+}
+async function sendChatTo(prefix){
+  const key = '_' + prefix + 'Online';
+  const state = window[key];
+  if (!state || !FB) return;
+  const inputEl = document.getElementById(prefix + '-chat-input');
+  const text = (inputEl.value || '').trim();
+  if (!text) return;
+  inputEl.value = '';
+  await FB.push(FB.ref('rooms/' + state.code + '/chat'), {
+    name: state.name || 'Игрок', text: text.substring(0, 200), ts: Date.now()
+  });
+}
+
+/* Инициализация настроек */
+applySettings();
+</script>
+</body>
+</html>
