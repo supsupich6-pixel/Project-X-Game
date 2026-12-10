@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Гонки - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🏎️ Гонки</h2>
+    <div class="mode-tabs"><button class="mode-tab active" data-racemode="solo">Соло</button><button class="mode-tab" data-racemode="online">Онлайн</button></div>
+    
+    <div id="race-solo">
+      <p class="hint">Уворачивайся от красных машин.</p>
+      <div class="race-hud"><div>Скорость: <b id="race-speed">0</b></div><div>Счёт: <b id="race-score">0</b></div></div>
+      <canvas id="race-canvas" width="400" height="600"></canvas>
+      <div class="race-controls"><div class="race-btn" id="race-left">◀</div><div class="race-btn" id="race-right">▶</div></div>
+      <div style="text-align:center;margin-top:16px"><button class="btn" id="race-restart">Старт / Заново</button></div>
+    </div>
+
+    <div id="race-online" style="display:none">
+      <div id="ro-lobby"><div class="online-box"><h3>Гонка с другом</h3><button class="btn" id="ro-create" style="margin-bottom:16px">🎮 Создать заезд</button><div class="row"><input type="text" id="ro-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700"><button class="btn-ghost" id="ro-join">Войти</button></div><p id="ro-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p></div></div>
+      <div id="ro-waiting" style="display:none"><div class="online-box"><h3>Комната создана</h3><div class="room-code-display" id="ro-room-code">—</div><div class="waiting-note">⏳ Ждём соперника...</div><button class="btn-ghost" id="ro-cancel" style="margin-top:16px">Отмена</button></div></div>
+      <div id="ro-play" style="display:none">
+        <div class="race-hud"><div>Ты: <b id="ro-score-p1">0</b></div><div>Враг: <b id="ro-score-p2">0</b></div></div>
+        <canvas id="race-canvas-online" width="400" height="600"></canvas>
+        <div class="race-controls"><div class="race-btn" id="ro-left">◀</div><div class="race-btn" id="ro-right">▶</div></div>
+        <div class="chat-panel"><div class="chat-messages" id="ro-chat-messages"></div><div class="chat-input-row"><input type="text" id="ro-chat-input" placeholder="Сообщение..."><button class="btn" id="ro-chat-send">→</button></div></div>
+        <div style="text-align:center;margin-top:18px"><button class="btn-ghost" id="ro-leave">Выйти</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+let raceGame = null, soloKeys = {left:false, right:false}, roState = null;
+function initRace(){
+  document.querySelectorAll('[data-racemode]').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('[data-racemode]').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('race-solo').style.display = tab.dataset.racemode === 'solo' ? '' : 'none';
+      document.getElementById('race-online').style.display = tab.dataset.racemode === 'online' ? '' : 'none';
+      if (tab.dataset.racemode === 'online') showROScreen('lobby'); else { if(raceGame) raceGame.stop(); }
+    };
+  });
+  document.getElementById('ro-create').onclick = async () => { const fb = await initFB(); const code = genCode(); await fb.set(fb.ref('rooms/'+code), {game:'racing', status:'waiting', players:{p1:{name:'Хост'}}, p1:{score:0,x:180}, p2:{score:0,x:180}}); enterRORoom(fb, code, 'p1', 'Хост'); };
+  document.getElementById('ro-join').onclick = async () => { let c = document.getElementById('ro-code-input').value.toUpperCase().trim(); if(c.length!==5) return; const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/'+c)); const d = snap.val(); if(!d||d.game!=='racing'||d.status!=='waiting') return; await fb.set(fb.ref('rooms/'+c+'/players/p2'),{name:'Гость'}); await fb.set(fb.ref('rooms/'+c+'/status'),'playing'); enterRORoom(fb, c, 'p2', 'Гость'); };
+  document.getElementById('ro-cancel').onclick = () => showROScreen('lobby');
+  document.getElementById('ro-leave').onclick = () => showROScreen('lobby');
+  document.getElementById('ro-chat-send').onclick = () => sendChatTo('ro');
+  document.getElementById('race-restart').onclick = startSoloRace;
+  
+  const bindBtn = (id, isLeft) => { const el = document.getElementById(id); if(!el) return; const set = v => soloKeys[isLeft?'left':'right']=v; el.onmousedown=el.ontouchstart=(e)=>{e.preventDefault();set(true);}; el.onmouseup=el.ontouchend=el.onmouseleave=()=>set(false); };
+  bindBtn('race-left', true); bindBtn('race-right', false); bindBtn('ro-left', true); bindBtn('ro-right', false);
+}
+function showROScreen(name){ ['lobby','waiting','play'].forEach(s => { const el = document.getElementById('ro-'+s); if(el) el.style.display = s===name?'':'none'; }); }
+
+function startSoloRace(){
+  if(raceGame) raceGame.stop(); const cnv = document.getElementById('race-canvas'), ctx = cnv.getContext('2d'); let W = 400, H = 600;
+  let pX = 180, speed = 3, score = 0, obs = [], alive = true, paused = false, raf = null;
+  function update(){ if(!alive||paused) return; if(soloKeys.left) pX-=5; if(soloKeys.right) pX+=5; pX=Math.max(0,Math.min(W-40,pX)); obs.forEach(o=>o.y+=speed); obs=obs.filter(o=>o.y<H+100); if(Math.random()<0.03) obs.push({x:Math.floor(Math.random()*3)*(W/3)+10, y:-100, w:60, h:100}); obs.forEach(o=>{ if(pX<o.x+o.w&&pX+40>o.x){ alive=false; } }); speed+=0.001; score+=Math.floor(speed); document.getElementById('race-speed').textContent=Math.floor(speed*10); document.getElementById('race-score').textContent=score; }
+  function draw(){ ctx.fillStyle='#1a1a1a';ctx.fillRect(0,0,W,H); ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.setLineDash([20,20]); ctx.beginPath();ctx.moveTo(W/3,0);ctx.lineTo(W/3,H);ctx.stroke(); ctx.beginPath();ctx.moveTo(W*2/3,0);ctx.lineTo(W*2/3,H);ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle='#dc2626'; obs.forEach(o=>ctx.fillRect(o.x,o.y,o.w,o.h)); ctx.fillStyle='#f87171'; ctx.fillRect(pX,H-100,40,80); if(!alive){ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#f87171';ctx.font='30px Segoe UI';ctx.textAlign='center';ctx.fillText('АВАРИЯ!',W/2,H/2);ctx.fillStyle='#fff';ctx.font='20px Segoe UI';ctx.fillText('Счёт: '+score,W/2,H/2+30);} }
+  function loop(){ if(!raceGame) return; update(); draw(); raf=requestAnimationFrame(loop); }
+  raceGame = { stop(){ if(raf) cancelAnimationFrame(raf); }, pause(){paused=true;}, resume(){paused=false;} }; loop();
+}
+
+function enterRORoom(fb, code, role, name){
+  roState = {code, role, name, unsub:null}; document.getElementById('ro-room-code').textContent=code; showROScreen('waiting');
+  roState.unsub = fb.onValue(fb.ref('rooms/'+code), snap => { const d = snap.val(); if(!d) return; if(d.status==='waiting') showROScreen('waiting'); else if(d.status==='playing' && document.getElementById('ro-play').style.display==='none') startOnlineRace(fb, code, role, d); });
+  setupChat('ro', code, name);
+}
+function startOnlineRace(fb, code, role, initialData){
+  showROScreen('play'); const cnv = document.getElementById('race-canvas-online'), ctx = cnv.getContext('2d'); let W=400,H=600;
+  let myX=180, enX=role==='p1'?initialData.p2.x:initialData.p1.x, myScore=0, enScore=role==='p1'?initialData.p2.score:initialData.p1.score, obs=[], alive=true, paused=false, raf=null, sync=0;
+  const upd = fb.onValue(fb.ref('rooms/'+code), snap => { const d=snap.val(); if(!d) return; const opp=role==='p1'?d.p2:d.p1; enX+=(opp.x-enX)*0.2; enScore=opp.score; document.getElementById('ro-score-p1').textContent=role==='p1'?myScore:enScore; document.getElementById('ro-score-p2').textContent=role==='p1'?enScore:myScore; });
+  function loop(){
+    if(!alive||paused) return; if(soloKeys.left) myX-=6; if(soloKeys.right) myX+=6; myX=Math.max(0,Math.min(W-40,myX));
+    sync++; if(sync>6){ sync=0; const u={}; u[role]={x:myX,score:myScore}; fb.set(fb.ref('rooms/'+code+'/'+role),u[role]).catch(()=>{}); }
+    if(Math.random()<0.03) obs.push({x:Math.floor(Math.random()*3)*(W/3)+10, y:-100}); obs.forEach(o=>o.y+=5); obs=obs.filter(o=>o.y<H);
+    ctx.fillStyle='#1a1a1a';ctx.fillRect(0,0,W,H); ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.setLineDash([20,20]); ctx.beginPath();ctx.moveTo(W/3,0);ctx.lineTo(W/3,H);ctx.stroke(); ctx.beginPath();ctx.moveTo(W*2/3,0);ctx.lineTo(W*2/3,H);ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#dc2626'; obs.forEach(o=>ctx.fillRect(o.x,o.y,60,100));
+    ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.fillRect(enX,H-200,40,80);
+    ctx.fillStyle='#f87171'; ctx.fillRect(myX,H-100,40,80); myScore+=1; raf=requestAnimationFrame(loop);
+  }
+  raceGame = { stop(){ if(raf) cancelAnimationFrame(raf); if(upd) upd(); }, pause(){paused=true;}, resume(){paused=false;} }; loop();
+}
+initRace();
+</script>
+</body>
+</html>
