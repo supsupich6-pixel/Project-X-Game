@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Рулетка - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🔫 Русская рулетка</h2>
+    <div class="mode-tabs"><button class="mode-tab active" data-rmode="solo">Соло</button><button class="mode-tab" data-rmode="online">Онлайн</button></div>
+    
+    <div id="roulette-solo">
+      <p class="hint">Один патрон, шесть камор.</p>
+      <div class="roulette-cylinder" id="roulette-cylinder"></div>
+      <div class="roulette-status" id="roulette-status">Крутите барабан.</div>
+      <div class="row" style="justify-content:center"><button class="btn" id="roulette-spin">Крутить</button><button class="btn" id="roulette-shoot" disabled>Выстрелить</button></div>
+    </div>
+
+    <div id="roulette-online" style="display:none">
+      <div id="r-lobby"><div class="online-box"><h3>С другом</h3><button class="btn" id="r-create" style="margin-bottom:16px">🎮 Создать</button><div class="row"><input type="text" id="r-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;"><button class="btn-ghost" id="r-join">Войти</button></div><p id="r-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p></div></div>
+      <div id="r-waiting" style="display:none"><div class="online-box"><h3>Комната создана</h3><div class="room-code-display" id="r-room-code">—</div><div class="waiting-note">⏳ Ждём...</div><button class="btn-ghost" id="r-cancel" style="margin-top:16px">Отмена</button></div></div>
+      <div id="r-play" style="display:none">
+        <div style="text-align:center;margin-bottom:14px" id="r-turn-badge"></div>
+        <div class="roulette-cylinder" id="r-cylinder-online"></div>
+        <div class="roulette-status" id="r-status-online"></div>
+        <div class="row" style="justify-content:center"><button class="btn" id="r-shoot-online" disabled>Выстрелить</button></div>
+        <div class="chat-panel"><div class="chat-messages" id="r-chat-messages"></div><div class="chat-input-row"><input type="text" id="r-chat-input" placeholder="Сообщение..."><button class="btn" id="r-chat-send">→</button></div></div>
+      </div>
+      <div id="r-finished" style="display:none"><div class="online-box"><div id="r-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div><button class="btn-ghost" id="r-leave" style="margin-top:16px">Выйти</button></div></div>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+let rOnline = null, rState = null;
+document.querySelectorAll('[data-rmode]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-rmode]').forEach(t => t.classList.toggle('active', t === tab));
+    document.getElementById('roulette-solo').style.display = tab.dataset.rmode === 'solo' ? '' : 'none';
+    document.getElementById('roulette-online').style.display = tab.dataset.rmode === 'online' ? '' : 'none';
+    if (tab.dataset.rmode === 'online') showRScreen('lobby'); else initSolo();
+  };
+});
+function initSolo(){ rState={bullet:Math.floor(Math.random()*6), current:0, spun:false, over:false, turn:'you'}; document.getElementById('roulette-status').textContent='Крутите.'; document.getElementById('roulette-shoot').disabled=true; document.getElementById('roulette-spin').disabled=false; renderSolo(); }
+function renderSolo(){
+  const cyl = document.getElementById('roulette-cylinder'); cyl.innerHTML='';
+  for(let i=0;i<6;i++){ const c=document.createElement('div'); c.className='chamber'; if(i<rState.current)c.classList.add('fired'); if(i===rState.bullet&&rState.over){c.classList.add('bullet');c.textContent='💥';}else c.textContent=i<rState.current?'✕':(i+1); cyl.appendChild(c); }
+}
+document.getElementById('roulette-spin').onclick = () => { rState.spun=true;rState.current=0;rState.turn='you'; document.getElementById('roulette-status').textContent='Ваш ход.'; document.getElementById('roulette-shoot').disabled=false; document.getElementById('roulette-spin').disabled=true; renderSolo(); };
+document.getElementById('roulette-shoot').onclick = () => {
+  if(!rState.spun||rState.over) return; const isB = rState.current===rState.bullet; rState.current++;
+  if(isB){ rState.over=true; document.getElementById('roulette-shoot').disabled=true; document.getElementById('roulette-spin').disabled=false; renderSolo(); document.getElementById('roulette-status').textContent=rState.turn==='you'?'💥 Вы проиграли.':'💥 Победа!'; return; }
+  renderSolo();
+  if(rState.turn==='you'){ rState.turn='enemy'; document.getElementById('roulette-shoot').disabled=true; document.getElementById('roulette-status').textContent='Ход врага...'; setTimeout(()=>{ const b=rState.current===rState.bullet; rState.current++; if(b){ rState.over=true; renderSolo(); document.getElementById('roulette-status').textContent='💥 Победа!'; document.getElementById('roulette-spin').disabled=false; return; } renderSolo(); rState.turn='you'; document.getElementById('roulette-shoot').disabled=false; document.getElementById('roulette-status').textContent='Враг: пусто. Ваш ход.'; }, 900); }
+};
+initSolo();
+
+function showRScreen(name){ ['lobby','waiting','play','finished'].forEach(s => { const el = document.getElementById('r-'+s); if(el) el.style.display=s===name?'':'none'; }); }
+document.getElementById('r-create').onclick = async () => { const fb = await initFB(); const code = genCode(); await fb.set(fb.ref('rooms/'+code),{game:'roulette',status:'waiting',players:{p1:{name:'Хост'}},bullet:Math.floor(Math.random()*6),current:0,turn:'p1',winner:null}); enterR(fb,code,'p1','Хост'); };
+document.getElementById('r-join').onclick = async () => { let code = document.getElementById('r-code-input').value.toUpperCase().trim(); if(code.length!==5) return; const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/'+code)); const d=snap.val(); if(!d||d.game!=='roulette'||d.status!=='waiting') return; await fb.set(fb.ref('rooms/'+code+'/players/p2'),{name:'Гость'}); await fb.set(fb.ref('rooms/'+code+'/status'),'playing'); enterR(fb,code,'p2','Гость'); };
+function enterR(fb,code,role,name){ rOnline={code,role,name,unsub:null}; document.getElementById('r-room-code').textContent=code; showRScreen('waiting'); rOnline.unsub = fb.onValue(fb.ref('rooms/'+code),snap=>{ const d=snap.val(); if(d) renderR(d,role); }); setupChat('r',code,name); }
+function renderR(data,role){
+  if(data.status==='waiting') return showRScreen('waiting');
+  if(data.status==='finished'){ showRScreen('finished'); document.getElementById('r-result').textContent = data.winner===role?'🎉 Победа!':'💥 Проигрыш.'; return; }
+  showRScreen('play'); const cyl=document.getElementById('r-cylinder-online'); cyl.innerHTML='';
+  for(let i=0;i<6;i++){ const c=document.createElement('div'); c.className='chamber'; if(i<data.current)c.classList.add('fired'); c.textContent=i<data.current?'✕':(i+1); cyl.appendChild(c); }
+  const yourTurn = data.turn===role; document.getElementById('r-turn-badge').innerHTML = yourTurn?'<span class="online-status-badge your-turn">🎯 Ваш ход</span>':'<span class="online-status-badge opp-turn">⏳ Ход врага</span>'; document.getElementById('r-shoot-online').disabled = !yourTurn;
+}
+document.getElementById('r-shoot-online').onclick = async () => {
+  const fb = await initFB(); await fb.runTransaction(fb.ref('rooms/'+rOnline.code), d => {
+    if(!d||d.status!=='playing'||d.turn!==rOnline.role) return;
+    if(d.current===d.bullet){ d.status='finished'; d.winner=d.turn==='p1'?'p2':'p1'; } else { d.current++; d.turn=d.turn==='p1'?'p2':'p1'; } return d;
+  });
+};
+document.getElementById('r-chat-send').onclick = () => sendChatTo('r');
+document.getElementById('r-leave').onclick = () => { if(rOnline) rOnline.unsub(); showRScreen('lobby'); };
+</script>
+</body>
+</html>
