@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Змейка - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🐍 Змейка</h2><p class="hint">Стрелки или WASD.</p>
+    <div class="snake-wrap">
+      <canvas id="snake-canvas" width="400" height="400"></canvas>
+      <div class="stats" id="snake-score">Счёт: 0</div>
+      <button class="btn" id="snake-restart">Заново</button>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+const canvas = document.getElementById('snake-canvas'); const ctx = canvas.getContext('2d');
+const size = 20; let snake, dir, nextDir, food, score, alive, timer;
+const scoreEl = document.getElementById('snake-score');
+
+function init() {
+  if (timer) clearInterval(timer);
+  snake = [{x:8,y:10},{x:7,y:10},{x:6,y:10}]; dir = {x:1,y:0}; nextDir = {x:1,y:0}; score = 0; alive = true;
+  scoreEl.textContent = 'Счёт: 0'; spawnFood(); draw(); timer = setInterval(tick, 110);
+}
+function spawnFood() { do { food = { x: Math.floor(Math.random()*(canvas.width/size)), y: Math.floor(Math.random()*(canvas.height/size)) }; } while (snake.some(s => s.x===food.x && s.y===food.y)); }
+function tick() {
+  if (!alive) return; dir = nextDir;
+  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+  if (head.x < 0 || head.y < 0 || head.x >= canvas.width/size || head.y >= canvas.height/size || snake.some(s => s.x===head.x && s.y===head.y)) { alive = false; draw(); return; }
+  snake.unshift(head);
+  if (head.x === food.x && head.y === food.y) { score += 10; scoreEl.textContent = 'Счёт: ' + score; spawnFood(); } else { snake.pop(); }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = '#0a0408'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = 'rgba(220,60,60,.06)';
+  for(let i=0;i<=canvas.width/size;i++){ctx.beginPath();ctx.moveTo(i*size,0);ctx.lineTo(i*size,canvas.height);ctx.stroke();}
+  for(let j=0;j<=canvas.height/size;j++){ctx.beginPath();ctx.moveTo(0,j*size);ctx.lineTo(canvas.width,j*size);ctx.stroke();}
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(food.x*size+size/2, food.y*size+size/2, size/2-3, 0, Math.PI*2); ctx.fill();
+  snake.forEach((s,i) => { ctx.fillStyle = i===0?'#f87171':`hsl(0,85%,${50-i*2}%)`; ctx.fillRect(s.x*size+2, s.y*size+2, size-4, size-4); });
+  if (!alive) { ctx.fillStyle='rgba(10,4,8,.8)'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.fillStyle='#f87171'; ctx.font='30px Segoe UI'; ctx.textAlign='center'; ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2-10); ctx.fillStyle='#fca5a5'; ctx.font='16px Segoe UI'; ctx.fillText('Счёт: '+score, canvas.width/2, canvas.height/2+20); }
+}
+window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); let d = null; if(k==='arrowup'||k==='w') d={x:0,y:-1}; if(k==='arrowdown'||k==='s') d={x:0,y:1}; if(k==='arrowleft'||k==='a') d={x:-1,y:0}; if(k==='arrowright'||k==='d') d={x:1,y:0}; if(d && (d.x!==-dir.x||d.y!==-dir.y)) nextDir = d; });
+document.getElementById('snake-restart').onclick = init;
+init();
+</script>
+</body>
+</html>
