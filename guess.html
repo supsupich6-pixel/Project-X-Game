@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Угадай число - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🎲 Угадай число</h2>
+    <div class="mode-tabs"><button class="mode-tab active" data-gmode="solo">Соло</button><button class="mode-tab" data-gmode="online">Онлайн</button></div>
+    
+    <div id="guess-solo">
+      <p class="hint">Загадано число 1–100.</p>
+      <div class="row"><input type="number" id="guess-input" placeholder="Число (1–100)" min="1" max="100"><button class="btn" id="guess-btn">Проверить</button></div>
+      <div class="guess-log" id="guess-log"></div>
+      <div class="stats" id="guess-stats">Попытки: 0</div>
+    </div>
+
+    <div id="guess-online" style="display:none">
+      <div id="go-lobby"><div class="online-box"><h3>С другом</h3><p>Один загадывает — другой угадывает.</p><button class="btn" id="go-create" style="margin-bottom:16px">🎮 Создать</button><div class="row"><input type="text" id="go-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;"><button class="btn-ghost" id="go-join">Войти</button></div><p id="go-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p></div></div>
+      <div id="go-waiting" style="display:none"><div class="online-box"><h3>Комната создана</h3><div class="room-code-display" id="go-room-code">—</div><div class="waiting-note">⏳ Ждём...</div><button class="btn-ghost" id="go-cancel" style="margin-top:16px">Отмена</button></div></div>
+      <div id="go-play" style="display:none">
+        <div style="text-align:center;margin-bottom:14px" id="go-role-info"></div><div id="go-turn-badge"></div>
+        <div id="go-setter" style="display:none"><p class="hint">Ты загадываешь.</p><div class="row"><input type="number" id="go-number" min="1" max="100" placeholder="Твоё число"><button class="btn" id="go-set">Загадать</button></div></div>
+        <div id="go-guesser" style="display:none"><p class="hint">Ты угадываешь.</p><div class="row"><input type="number" id="go-guess" min="1" max="100" placeholder="Твой вариант"><button class="btn" id="go-guess-btn">Отправить</button></div></div>
+        <div class="guess-log" id="go-log"></div>
+        <div class="chat-panel"><div class="chat-messages" id="go-chat-messages"></div><div class="chat-input-row"><input type="text" id="go-chat-input" placeholder="Сообщение..."><button class="btn" id="go-chat-send">→</button></div></div>
+      </div>
+      <div id="go-finished" style="display:none"><div class="online-box"><div id="go-result" style="font-size:1.3rem;font-weight:800;padding:24px"></div><button class="btn-ghost" id="go-leave" style="margin-top:16px">Выйти</button></div></div>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+let goOnline = null, soloTarget = 0, soloAttempts = 0;
+document.querySelectorAll('[data-gmode]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-gmode]').forEach(t => t.classList.toggle('active', t === tab));
+    document.getElementById('guess-solo').style.display = tab.dataset.gmode === 'solo' ? '' : 'none';
+    document.getElementById('guess-online').style.display = tab.dataset.gmode === 'online' ? '' : 'none';
+    if (tab.dataset.gmode === 'online') showGoScreen('lobby'); else initSolo();
+  };
+});
+function initSolo(){ soloTarget = Math.floor(Math.random()*100)+1; soloAttempts=0; document.getElementById('guess-log').innerHTML=''; document.getElementById('guess-stats').textContent='Попытки: 0'; document.getElementById('guess-input').value=''; }
+initSolo();
+document.getElementById('guess-btn').onclick = () => {
+  const v = parseInt(document.getElementById('guess-input').value, 10); if(isNaN(v)||v<1||v>100) return;
+  soloAttempts++; document.getElementById('guess-stats').textContent = 'Попытки: ' + soloAttempts;
+  const d = document.createElement('div'); const log = document.getElementById('guess-log');
+  if(v === soloTarget){ d.className='win'; d.textContent='🎉 Верно! Это '+soloTarget; log.prepend(d); document.getElementById('guess-stats').innerHTML='Победа за <b>'+soloAttempts+'</b>!'; document.getElementById('guess-input').disabled=true; }
+  else { d.className = v>soloTarget?'hi':'lo'; d.textContent=v+(v>soloTarget?' — много ↓':' — мало ↑'); log.prepend(d); }
+  document.getElementById('guess-input').value='';
+};
+
+function showGoScreen(name){ ['lobby','waiting','play','finished'].forEach(s => { const el = document.getElementById('go-'+s); if(el) el.style.display=s===name?'':'none'; }); }
+document.getElementById('go-create').onclick = async () => {
+  const fb = await initFB(); const code = genCode();
+  await fb.set(fb.ref('rooms/'+code), {game:'guess', status:'waiting', players:{p1:{name:'Хост'}}, secret:null, setter:null, guesser:null, log:{}});
+  enterGoRoom(fb, code, 'p1', 'Хост');
+};
+document.getElementById('go-join').onclick = async () => {
+  let code = document.getElementById('go-code-input').value.toUpperCase().trim(); if(code.length!==5) return;
+  const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/'+code)); const d = snap.val();
+  if(!d||d.game!=='guess'||d.status!=='waiting') return document.getElementById('go-error').textContent='Ошибка';
+  await fb.set(fb.ref('rooms/'+code+'/players/p2'),{name:'Гость'}); await fb.set(fb.ref('rooms/'+code+'/status'),'playing');
+  await fb.set(fb.ref('rooms/'+code+'/setter'),'p1'); await fb.set(fb.ref('rooms/'+code+'/guesser'),'p2');
+  enterGoRoom(fb, code, 'p2', 'Гость');
+};
+function enterGoRoom(fb, code, role, name){
+  goOnline = {code, role, name, unsub:null}; document.getElementById('go-room-code').textContent=code; showGoScreen('waiting');
+  goOnline.unsub = fb.onValue(fb.ref('rooms/'+code), snap => { const d=snap.val(); if(!d) return; renderGoRoom(d, role); });
+  setupChat('go', code, name);
+}
+function renderGoRoom(data, role){
+  if(data.status === 'waiting') return showGoScreen('waiting');
+  showGoScreen('play'); const isSetter = data.setter === role;
+  document.getElementById('go-role-info').innerHTML = isSetter ? '<span class="online-status-badge your-turn">🎭 Ты загадываешь</span>' : '<span class="online-status-badge opp-turn">🎯 Ты угадываешь</span>';
+  document.getElementById('go-setter').style.display = isSetter && !data.secret ? '' : 'none';
+  document.getElementById('go-guesser').style.display = !isSetter && data.secret ? '' : 'none';
+  const log = document.getElementById('go-log'); log.innerHTML = '';
+  Object.values(data.log||{}).sort((a,b)=>a.ts-b.ts).forEach(e => {
+    const d = document.createElement('div');
+    if(e.type==='guess'){ d.className = e.value===e.secret?'win':(e.value>e.secret?'hi':'lo'); d.textContent = e.value+(e.value===e.secret?' — Угадано!':(e.value>e.secret?' — много':' — мало')); }
+    else if(e.type==='set'){ d.className='info'; d.textContent='🎭 Число загадано!'; }
+    log.prepend(d);
+  });
+  if(data.log){ const last = Object.values(data.log).sort((a,b)=>b.ts-a.ts)[0]; if(last && last.type==='guess' && last.value===last.secret){ showGoScreen('finished'); document.getElementById('go-result').textContent = '🎉 Победа!'; } }
+}
+document.getElementById('go-set').onclick = async () => {
+  const n = parseInt(document.getElementById('go-number').value, 10); if(isNaN(n)||n<1||n>100) return;
+  const fb = await initFB(); await fb.set(fb.ref('rooms/'+goOnline.code+'/secret'), n); await fb.push(fb.ref('rooms/'+goOnline.code+'/log'), {type:'set', ts:Date.now()});
+};
+document.getElementById('go-guess-btn').onclick = async () => {
+  const v = parseInt(document.getElementById('go-guess').value, 10); if(isNaN(v)||v<1||v>100) return;
+  const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/'+goOnline.code+'/secret')); const secret = snap.val();
+  await fb.push(fb.ref('rooms/'+goOnline.code+'/log'), {type:'guess', value:v, secret, ts:Date.now()});
+  document.getElementById('go-guess').value='';
+};
+document.getElementById('go-chat-send').onclick = () => sendChatTo('go');
+document.getElementById('go-leave').onclick = () => { if(goOnline) goOnline.unsub(); showGoScreen('lobby'); };
+</script>
+</body>
+</html>
