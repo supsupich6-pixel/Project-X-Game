@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon X-O - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>❌⭕ Neon X-O</h2>
+    <div id="xo-lobby">
+      <div class="online-box">
+        <h3>Крестики-нолики онлайн</h3>
+        <button class="btn" id="xo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+        <div class="row"><input type="text" id="xo-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700"><button class="btn-ghost" id="xo-join">Войти</button></div>
+        <p id="xo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+      </div>
+    </div>
+    <div id="xo-waiting" style="display:none">
+      <div class="online-box"><h3>Комната создана</h3><div class="room-code-display" id="xo-room-code">—</div><div class="waiting-note">⏳ Ждём соперника...</div><button class="btn-ghost" id="xo-cancel" style="margin-top:16px">Отмена</button></div>
+    </div>
+    <div id="xo-play" style="display:none">
+      <div style="text-align:center;margin-bottom:14px" id="xo-turn-badge"></div>
+      <div class="xo-grid" id="xo-grid"></div>
+      <div id="xo-result" style="text-align:center;margin-top:20px;font-size:1.1rem;font-weight:700"></div>
+      <div style="text-align:center;margin-top:15px"><button class="btn" id="xo-restart" style="display:none;">🔄 Играть снова</button></div>
+      <div class="chat-panel"><div class="chat-messages" id="xo-chat-messages"></div><div class="chat-input-row"><input type="text" id="xo-chat-input" placeholder="Сообщение..."><button class="btn" id="xo-chat-send">→</button></div></div>
+      <div style="text-align:center;margin-top:20px"><button class="btn-ghost" id="xo-leave">Выйти</button></div>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+let xoOnline = null;
+function showXOScreen(name){ ['lobby','waiting','play'].forEach(s => { const el = document.getElementById('xo-' + s); if (el) el.style.display = (s === name) ? '' : 'none'; }); }
+
+document.getElementById('xo-create').onclick = async () => {
+  const err = document.getElementById('xo-error'); err.textContent = '';
+  try {
+    const fb = await initFB(); const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), { game:'tictactoe', status:'waiting', players:{p1:{name:'Хост'}}, board:["","","","","","","","",""], turn:'p1', winner:null });
+    enterXORoom(fb, code, 'p1', 'Хост');
+  } catch(e){ err.textContent = e.message; }
+};
+document.getElementById('xo-join').onclick = async () => {
+  const err = document.getElementById('xo-error'); err.textContent = ''; let code = document.getElementById('xo-code-input').value.trim().toUpperCase();
+  if (code.length !== 5) return err.textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/' + code)); const data = snap.val();
+    if (!data || data.game !== 'tictactoe') throw new Error('Комната не найдена');
+    if (data.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/players/p2'), { name: 'Гость' }); await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterXORoom(fb, code, 'p2', 'Гость');
+  } catch(e){ err.textContent = e.message; }
+};
+function enterXORoom(fb, code, role, name){
+  xoOnline = { code, role, name, unsub: null }; document.getElementById('xo-room-code').textContent = code; showXOScreen('waiting');
+  xoOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => { const data = snap.val(); if (!data) return; renderXO(data, role); });
+  setupChat('xo', code, name);
+}
+function renderXO(data, role){
+  if (data.status === 'waiting') return showXOScreen('waiting');
+  showXOScreen('play');
+  const grid = document.getElementById('xo-grid'); grid.innerHTML = '';
+  let board = data.board; if(!board || typeof board !== 'object') board = ["","","","","","","","",""];
+  for (let i = 0; i < 9; i++){
+    const cell = document.createElement('div'); cell.className = 'xo-cell';
+    if (board[i] === 'X'){ cell.classList.add('taken','x'); cell.textContent = '✕'; }
+    else if (board[i] === 'O'){ cell.classList.add('taken','o'); cell.textContent = '○'; }
+    cell.onclick = () => { if (!board[i] && data.turn === role) makeXOMove(i); };
+    grid.appendChild(cell);
+  }
+  const badge = document.getElementById('xo-turn-badge'); const resultEl = document.getElementById('xo-result'); const restartBtn = document.getElementById('xo-restart');
+  if (data.status === 'finished'){
+    restartBtn.style.display = 'block';
+    if (data.winner === 'draw'){ badge.innerHTML = '<span class="online-status-badge opp-turn">🤝 Ничья</span>'; resultEl.textContent = 'Ничья!'; }
+    else { const won = data.winner === role; badge.innerHTML = won ? '<span class="online-status-badge win">🏆 Победа!</span>' : '<span class="online-status-badge lose">💀 Проигрыш</span>'; resultEl.textContent = won ? 'Поздравляем!' : 'В этот раз не вышло.'; }
+  } else {
+    restartBtn.style.display = 'none';
+    badge.innerHTML = data.turn === role ? '<span class="online-status-badge your-turn">🎯 Ваш ход</span>' : '<span class="online-status-badge opp-turn">⏳ Ход соперника</span>';
+    resultEl.textContent = '';
+  }
+}
+async function makeXOMove(i){
+  const fb = await initFB();
+  await fb.runTransaction(fb.ref('rooms/' + xoOnline.code), (data) => {
+    if (!data || data.status !== 'playing' || data.turn !== xoOnline.role) return;
+    let board = data.board; if(!board || typeof board !== 'object') board = ["","","","","","","","",""];
+    if (board[i]) return;
+    board[i] = xoOnline.role === 'p1' ? 'X' : 'O'; data.board = board;
+    const check = (b) => { const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for (const [a,b1,c] of L) if (b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a]; return b.every(x => x) ? 'draw' : null; };
+    const w = check(board);
+    if (w === 'X'){ data.winner = 'p1'; data.status = 'finished'; } else if (w === 'O'){ data.winner = 'p2'; data.status = 'finished'; } else if (w === 'draw'){ data.winner = 'draw'; data.status = 'finished'; } else data.turn = data.turn === 'p1' ? 'p2' : 'p1';
+    return data;
+  });
+}
+document.getElementById('xo-restart').onclick = async () => { const fb = await initFB(); await fb.set(fb.ref('rooms/' + xoOnline.code), { ...(await fb.get(fb.ref('rooms/' + xoOnline.code))).val(), board:["","","","","","","","",""], status:'playing', winner:null, turn:'p1' }); };
+document.getElementById('xo-chat-send').onclick = () => sendChatTo('xo');
+document.getElementById('xo-leave').onclick = () => { if(xoOnline) xoOnline.unsub(); showXOScreen('lobby'); };
+</script>
+</body>
+</html>
