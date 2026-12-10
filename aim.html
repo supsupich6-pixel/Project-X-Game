@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Точность - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🎯 Точность</h2><p class="hint">Мишени двигаются и ускоряются с каждым попаданием.</p>
+    <div class="aim-area" id="aim-area"></div>
+    <div class="stats" id="aim-info">Нажми «Старт»</div>
+    <div class="row" style="margin-top:16px;justify-content:center"><button class="btn" id="aim-start">Старт</button></div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+const area = document.getElementById('aim-area'), info = document.getElementById('aim-info');
+const TOTAL = 20;
+let token = 0, raf = null;
+
+document.getElementById('aim-start').onclick = () => {
+  token++; const myToken = token; if (raf) cancelAnimationFrame(raf);
+  area.innerHTML = ''; let remaining = TOTAL, start = null, hits = 0;
+  info.textContent = 'Осталось: ' + remaining;
+
+  function spawn() {
+    if (myToken !== token) return;
+    if (remaining <= 0) {
+      const t = start ? ((performance.now() - start) / 1000).toFixed(2) : '—';
+      area.innerHTML = '<div style="text-align:center"><div style="font-size:2rem;margin-bottom:10px">🎉</div><div>Время: <b style="color:#f87171">' + t + ' с</b></div></div>';
+      info.textContent = 'Готово!'; return;
+    }
+    const speed = 1.0 + hits * 0.45, size = Math.max(28, 52 - hits * 1.6);
+    const w = area.clientWidth, h = area.clientHeight;
+    let tx = Math.random() * (w - size), ty = Math.random() * (h - size);
+    const angle = Math.random() * Math.PI * 2, vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed;
+    
+    const el = document.createElement('div'); el.className = 'target';
+    el.style.width = size + 'px'; el.style.height = size + 'px'; el.style.left = tx + 'px'; el.style.top = ty + 'px';
+    
+    const hit = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!start) start = performance.now();
+      remaining--; hits++; info.textContent = 'Осталось: ' + remaining;
+      if (raf) cancelAnimationFrame(raf);
+      el.remove(); spawn();
+    };
+    el.addEventListener('click', hit); el.addEventListener('touchstart', hit, {passive:false});
+    area.appendChild(el);
+
+    let cx = tx, cy = ty;
+    function move() {
+      if (myToken !== token) return;
+      cx += vx; cy += vy;
+      if (cx < 0) { cx = 0; vx = Math.abs(vx); } if (cx > w - size) { cx = w - size; vx = -Math.abs(vx); }
+      if (cy < 0) { cy = 0; vy = Math.abs(vy); } if (cy > h - size) { cy = h - size; vy = -Math.abs(vy); }
+      el.style.left = cx + 'px'; el.style.top = cy + 'px';
+      raf = requestAnimationFrame(move);
+    }
+    move();
+  }
+  spawn();
+};
+</script>
+</body>
+</html>
