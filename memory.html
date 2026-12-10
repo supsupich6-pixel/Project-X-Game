@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Память - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🧠 Память</h2><p class="hint">Найди все пары.</p>
+    <div class="mem-grid" id="mem-grid"></div>
+    <div class="stats" id="mem-info">Ходы: 0</div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+const emojis = ['🍕','🚀','🎸','🐉','💎','🌈','⚡','🔥'];
+let deck = [], flipped = [], lock = false, matched = 0, moves = 0;
+const grid = document.getElementById('mem-grid'), info = document.getElementById('mem-info');
+
+function init() {
+  deck = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+  grid.innerHTML = ''; info.textContent = 'Ходы: 0'; flipped = []; lock = false; matched = 0; moves = 0;
+  deck.forEach(emo => {
+    const card = document.createElement('div'); card.className = 'mem-card'; card.dataset.emo = emo;
+    card.innerHTML = '<div class="mem-inner"><div class="mem-face mem-front">?</div><div class="mem-face mem-back">' + emo + '</div></div>';
+    card.onclick = () => {
+      if (lock || card.classList.contains('flipped')) return;
+      card.classList.add('flipped'); flipped.push(card);
+      if (flipped.length === 2) {
+        moves++; info.textContent = 'Ходы: ' + moves;
+        if (flipped[0].dataset.emo === flipped[1].dataset.emo) {
+          matched++; flipped = [];
+          if (matched === emojis.length) info.innerHTML = '🎉 Победа! Ходов: <b>' + moves + '</b>';
+        } else {
+          lock = true; const pair = flipped;
+          setTimeout(() => { pair.forEach(c => c.classList.remove('flipped')); flipped = []; lock = false; }, 780);
+        }
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+init();
+</script>
+</body>
+</html>
