@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Зомби - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🧟 Зомби-апокалипсис</h2>
+    <div id="z-plot"><div class="plot"><h3>📜 История</h3><p>Год 2047. Вирус X-9 вырвался из лаборатории. Ты — единственный выживший. Пробейся через 5 волн.</p><div style="text-align:center;margin-top:20px"><button class="btn" id="z-start">🎮 Начать</button></div></div></div>
+    <div id="z-play" style="display:none">
+      <div class="z-hud"><div>❤️ HP <span id="z-hp-num">100</span><div class="hpbar"><div class="hpfill" id="z-hp-fill" style="width:100%"></div></div></div><div>🌊 Волна <b id="z-wave">1/5</b></div><div>💀 Убито <b id="z-kills">0</b></div></div>
+      <div class="z-canvas-wrap" id="z-canvas-wrap"><canvas id="zombie-canvas" width="720" height="480"></canvas><div class="v-joy" id="z-joy"><div class="v-joy-knob" id="z-joy-knob"></div></div><div class="v-fire" id="z-fire">🔥</div></div>
+      <div style="text-align:center;margin-top:16px"><button class="btn-ghost" id="z-restart">Заново</button></div>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+let zGame = null, zPaused = false;
+document.getElementById('z-start').onclick = () => {
+  document.getElementById('z-plot').style.display = 'none'; document.getElementById('z-play').style.display = '';
+  const cnv = document.getElementById('zombie-canvas'), ctx = cnv.getContext('2d'), W = cnv.width, H = cnv.height;
+  let p = {x:W/2, y:H/2, r:12, hp:100, speed:2.6}, zs=[], bul=[], blood=[], wave=1, kills=0, alive=true, raf=null, keys={}, lastShot=0, shake=0, move={x:0,y:0};
+  let joyA=false, joyId=null, joyCX=0, joyCY=0, joyMax=40; const joyEl = document.getElementById('z-joy'), knob = document.getElementById('z-joy-knob'), fireBtn = document.getElementById('z-fire');
+  
+  if(joyEl){
+    joyEl.ontouchstart = e => { e.preventDefault(); const t=e.changedTouches[0]; joyA=true; joyId=t.identifier; const r=joyEl.getBoundingClientRect(); joyCX=r.left+r.width/2; joyCY=r.top+r.height/2; joyMax=r.width/2; };
+    joyEl.ontouchmove = e => { e.preventDefault(); if(!joyA) return; for(let i=0;i<e.touches.length;i++){ if(e.touches[i].identifier===joyId){ let dx=e.touches[i].clientX-joyCX, dy=e.touches[i].clientY-joyCY; const d=Math.sqrt(dx*dx+dy*dy); if(d>joyMax){dx=dx/d*joyMax; dy=dy/d*joyMax;} knob.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; move={x:dx/joyMax, y:dy/joyMax}; } } };
+    const endJ = e => { for(let i=0;i<e.changedTouches.length;i++){ if(e.changedTouches[i].identifier===joyId){ joyA=false; joyId=null; move={x:0,y:0}; knob.style.transform='translate(-50%,-50%)'; } } };
+    joyEl.ontouchend = joyEl.ontouchcancel = endJ;
+  }
+  if(fireBtn) fireBtn.ontouchstart = e => { e.preventDefault(); shootNearest(); };
+
+  function resetWave(n){
+    wave = n; const count = 2 + n*2;
+    for(let i=0;i<count;i++){ const s=Math.floor(Math.random()*4); let x,y; if(s===0){x=Math.random()*W;y=-20;}else if(s===1){x=W+20;y=Math.random()*H;}else if(s===2){x=Math.random()*W;y=H+20;}else{x=-20;y=Math.random()*H;} zs.push({x,y,r:10+Math.random()*3, sp:0.7+Math.random()*0.6+n*0.05, w:Math.random()<0.7?{a:Math.random()*6.28,d:Math.random()*6}:null, wob:Math.random()*6.28}); }
+    document.getElementById('z-wave').textContent = n+'/5';
+  }
+  resetWave(1);
+  
+  const doShoot = (tx,ty) => { if(Date.now()-lastShot<180) return; lastShot=Date.now(); const dx=tx-p.x, dy=ty-p.y, l=Math.sqrt(dx*dx+dy*dy)||1; bul.push({x:p.x,y:p.y,vx:dx/l*11,vy:dy/l*11,tr:[]}); };
+  function shootNearest(){ let near=null, min=Infinity; zs.forEach(z=>{ const d=Math.hypot(z.x-p.x,z.y-p.y); if(d<min){min=d;near=z;} }); if(near) doShoot(near.x,near.y); }
+  
+  cnv.onmousemove = e => { const r=cnv.getBoundingClientRect(); cnv.mx=(e.clientX-r.left)*(W/r.width); cnv.my=(e.clientY-r.top)*(H/r.height); };
+  cnv.onmousedown = e => { const r=cnv.getBoundingClientRect(); doShoot((e.clientX-r.left)*(W/r.width), (e.clientY-r.top)*(H/r.height)); };
+  cnv.ontouchstart = e => { e.preventDefault(); const r=cnv.getBoundingClientRect(), t=e.changedTouches[0]; doShoot((t.clientX-r.left)*(W/r.width), (t.clientY-r.top)*(H/r.height)); };
+
+  document.onkeydown = e => { keys[e.key.toLowerCase()]=true; };
+  document.onkeyup = e => { keys[e.key.toLowerCase()]=false; };
+
+  function update(){
+    if(!alive||zPaused) return;
+    let dx=0, dy=0; if(keys['w']||keys['arrowup'])dy-=1; if(keys['s']||keys['arrowdown'])dy+=1; if(keys['a']||keys['arrowleft'])dx-=1; if(keys['d']||keys['arrowright'])dx+=1;
+    if(move.x||move.y){ dx+=move.x; dy+=move.y; }
+    if(dx||dy){ const l=Math.sqrt(dx*dx+dy*dy); p.x+=dx/l*p.speed; p.y+=dy/l*p.speed; p.x=Math.max(p.r,Math.min(W-p.r,p.x)); p.y=Math.max(p.r,Math.min(H-p.r,p.y)); }
+    bul.forEach(b=>{ b.x+=b.vx; b.y+=b.vy; b.tr.push({x:b.x,y:b.y}); if(b.tr.length>5)b.tr.shift(); }); bul=bul.filter(b=>b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);
+    zs.forEach(z=>{ const ddx=p.x-z.x, ddy=p.y-z.y, dl=Math.sqrt(ddx*ddx+ddy*ddy)||1; z.wob+=0.15; z.x+=ddx/dl*z.sp+Math.sin(z.wob)*0.3; z.y+=ddy/dl*z.sp; });
+    zs = zs.filter(z=>{ for(let i=0;i<bul.length;i++){ const b=bul[i]; if(Math.hypot(b.x-z.x,b.y-z.y)<z.r+3){ bul.splice(i,1); if(settings.blood){ for(let k=0;k<8;k++) blood.push({x:z.x,y:z.y,r:3+Math.random()*4,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,a:1}); } kills++; document.getElementById('z-kills').textContent=kills; return false; } } return true; });
+    zs.forEach(z=>{ if(Math.hypot(z.x-p.x,z.y-p.y)<z.r+p.r && !z.hit){ p.hp-=15; z.hit=40; if(settings.shake) shake=15; } if(z.hit)z.hit--; });
+    blood.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.a-=0.02;}); blood=blood.filter(b=>b.a>0);
+    document.getElementById('z-hp-num').textContent=Math.max(0,Math.round(p.hp)); document.getElementById('z-hp-fill').style.width=Math.max(0,p.hp)+'%';
+    if(p.hp<=0){ alive=false; draw(); return; } if(zs.length===0){ if(wave>=5){ alive=false; draw(); return; } wave++; resetWave(wave); }
+  }
+  function draw(){
+    ctx.fillStyle='#0a0404'; ctx.fillRect(0,0,W,H); ctx.save(); if(shake>0){ ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake); shake--; }
+    blood.forEach(b=>{ ctx.globalAlpha=b.a; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.28); ctx.fillStyle='#8b1a1a'; ctx.fill(); }); ctx.globalAlpha=1;
+    zs.forEach(z=>{ ctx.beginPath(); ctx.arc(z.x,z.y,z.r,0,6.28); const g=ctx.createRadialGradient(z.x-z.r*.3,z.y-z.r*.3,2,z.x,z.y,z.r); g.addColorStop(0,'#dc2626'); g.addColorStop(1,'#4a0a0a'); ctx.fillStyle=g; ctx.fill(); if(z.w){ const wx=z.x+Math.cos(z.w.a)*z.w.d, wy=z.y+Math.sin(z.w.a)*z.w.d; ctx.beginPath(); ctx.arc(wx,wy,2,0,6.28); ctx.fillStyle='#2a0505'; ctx.fill(); } });
+    bul.forEach(b=>{ if(settings.glow){ b.tr.forEach((pt,i)=>{ ctx.beginPath(); ctx.arc(pt.x,pt.y,3,0,6.28); ctx.fillStyle=`rgba(251,191,36,${i/5})`; ctx.fill(); }); } ctx.beginPath(); ctx.arc(b.x,b.y,3,0,6.28); ctx.fillStyle='#fbbf24'; ctx.fill(); });
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.28); const pg=ctx.createRadialGradient(p.x-4,p.y-4,2,p.x,p.y,p.r); pg.addColorStop(0,'#fef3c7'); pg.addColorStop(1,'#f59e0b'); ctx.fillStyle=pg; ctx.fill();
+    if(!alive){ ctx.fillStyle='rgba(0,0,0,.8)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#f87171'; ctx.font='34px Segoe UI'; ctx.textAlign='center'; ctx.fillText(p.hp<=0?'ВЫ ПОГИБЛИ':'ЭВАКУАЦИЯ!', W/2, H/2); }
+    ctx.restore();
+  }
+  function loop(){ if(!zGame) return; update(); draw(); raf=requestAnimationFrame(loop); }
+  zGame = { stop(){ if(raf)cancelAnimationFrame(raf); document.onkeydown=null; document.onkeyup=null; }, pause(){zPaused=true;}, resume(){zPaused=false;} }; loop();
+};
+</script>
+</body>
+</html>
