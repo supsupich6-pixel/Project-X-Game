@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мафия - Project X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🕵️ Мафия</h2>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mmode="solo">Соло</button>
+      <button class="mode-tab" data-mmode="online">Онлайн</button>
+    </div>
+    
+    <!-- СОЛО РЕЖИМ -->
+    <div id="mafia-solo">
+      <div id="ms-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+      <div class="mafia-circle" id="ms-circle"></div>
+      <div id="ms-log" class="game-log"></div>
+      <div id="ms-actions" class="mafia-actions"></div>
+      <div style="text-align:center;margin-top:18px">
+        <button class="btn" id="ms-restart">Новая игра</button>
+      </div>
+    </div>
+
+    <!-- ОНЛАЙН РЕЖИМ -->
+    <div id="mafia-online" style="display:none">
+      
+      <!-- Лобби -->
+      <div id="mo-lobby">
+        <div class="online-box">
+          <h3>Мафия с реальными людьми</h3>
+          <p>Нужно от 4 до 8 игроков. Один станет мафией.</p>
+          <button class="btn" id="mo-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+          <div class="row">
+            <input type="text" id="mo-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;">
+            <button class="btn-ghost" id="mo-join">Войти</button>
+          </div>
+          <p id="mo-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+        </div>
+      </div>
+
+      <!-- Игровая комната -->
+      <div id="mo-room" style="display:none">
+        <div style="text-align:center;margin-bottom:14px">
+          <div class="room-code-display" style="font-size:1.8rem;padding:12px" id="mo-room-code">—</div>
+        </div>
+        
+        <div id="mo-role" class="stats" style="margin-bottom:14px;font-size:1.05rem"></div>
+        <div class="mafia-circle" id="mo-circle"></div>
+        <div class="stats" id="mo-phase" style="margin:12px 0;font-size:1.1rem;font-weight:bold;color:var(--amber)"></div>
+        
+        <div id="mo-log" class="game-log"></div>
+        <div id="mo-actions" class="mafia-actions"></div>
+        
+        <div class="chat-panel">
+          <div class="chat-messages" id="mo-chat-messages"></div>
+          <div class="chat-input-row">
+            <input type="text" id="mo-chat-input" placeholder="Сообщение...">
+            <button class="btn" id="mo-chat-send">→</button>
+          </div>
+        </div>
+        
+        <div style="text-align:center;margin-top:18px">
+          <button class="btn-ghost" id="mo-leave">Выйти в лобби</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+/* ==========================================
+   ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ
+   ========================================== */
+document.querySelectorAll('[data-mmode]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-mmode]').forEach(t => t.classList.toggle('active', t === tab));
+    const isSolo = tab.dataset.mmode === 'solo';
+    document.getElementById('mafia-solo').style.display = isSolo ? '' : 'none';
+    document.getElementById('mafia-online').style.display = isSolo ? 'none' : '';
+    if (isSolo) {
+      if (moOnline && moOnline.unsub) { moOnline.unsub(); moOnline = null; }
+      initMafiaSolo();
+    } else {
+      showMoScreen('lobby');
+    }
+  };
+});
+
+/* ==========================================
+   ЛОГИКА СОЛО РЕЖИМА
+   ========================================== */
+let mState = null;
+const MS_NAMES = ['Вы', 'Алекс', 'Борис', 'Вера', 'Глеб'];
+const msRoleEl = document.getElementById('ms-role');
+const msCircleEl = document.getElementById('ms-circle');
+const msLogEl = document.getElementById('ms-log');
+const msActionsEl = document.getElementById('ms-actions');
+
+function initMafiaSolo() {
+  msLogEl.innerHTML = ''; msActionsEl.innerHTML = '';
+  const roles = ['mafia', 'civilian', 'civilian', 'civilian', 'civilian'].sort(() => Math.random() - 0.5);
+  mState = {
+    players: MS_NAMES.map((name, i) => ({ id: 'p'+i, name, role: roles[i], alive: true, isYou: i === 0 })),
+    phase: 'night', nightVictim: null, winner: null, yourRole: roles[0]
+  };
+  
+  msRoleEl.innerHTML = mState.yourRole === 'mafia'
+    ? '🕵️ Вы — <b style="color:#f87171">МАФИЯ</b>. Убивайте мирных.'
+    : '👤 Вы — <b style="color:#6ee7b7">МИРНЫЙ</b>. Найдите мафию.';
+  
+  logSolo('🌙 Ночь. Город засыпает...', 'info');
+  renderSolo(); renderSoloActions();
+}
+
+function logSolo(text, cls) {
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  d.textContent = text; msLogEl.prepend(d);
+}
+
+function renderSolo() {
+  msCircleEl.innerHTML = '';
+  const N = mState.players.length, R = 42;
+  mState.players.forEach((p, i) => {
+    const angle = (i / N) * Math.PI * 2 - Math.PI / 2;
+    const x = 50 + R * Math.cos(angle), y = 50 + R * Math.sin(angle);
+    const seat = document.createElement('div');
+    seat.className = 'seat';
+    if (p.isYou) seat.classList.add('you');
+    if (!p.alive) seat.classList.add('dead');
+    if (mState.phase === 'over') {
+      if (mState.winner === 'mafia' && p.role === 'mafia') seat.classList.add('mafia-win');
+      if (mState.winner === 'civilians' && p.role !== 'mafia' && p.alive) seat.classList.add('civ-win');
+    }
+    seat.style.left = x + '%'; seat.style.top = y + '%';
+    seat.innerHTML = `<div>${p.name.substring(0,6)}</div>` + 
+      (p.isYou ? `<div class="role-label">${p.role === 'mafia' ? 'мафия' : 'мирный'}</div>` : '');
+    msCircleEl.appendChild(seat);
+  });
+}
+
+function renderSoloActions() {
+  msActionsEl.innerHTML = '';
+  if (mState.phase === 'over') return;
+  const you = mState.players[0]; if (!you.alive) return;
+
+  if (mState.phase === 'night') {
+    if (you.role === 'mafia') {
+      logSolo('Выберите жертву:', 'info');
+      mState.players.filter(p => p.alive && !p.isYou).forEach(p => {
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = '🔪 ' + p.name;
+        b.onclick = () => { mState.nightVictim = p; resolveSoloNight(); };
+        msActionsEl.appendChild(b);
+      });
+    } else {
+      logSolo('Мафия выбирает жертву...', 'info');
+      const targets = mState.players.filter(p => p.alive && p.role !== 'mafia' && !p.isYou);
+      const victim = targets.length ? targets[Math.floor(Math.random() * targets.length)] : you;
+      mState.nightVictim = victim;
+      setTimeout(() => { if (mState && mState.phase === 'night') resolveSoloNight(); }, 800);
+    }
+  }
+
+  if (mState.phase === 'day') {
+    logSolo('Голосование:', 'info');
+    mState.players.filter(p => p.alive && !p.isYou).forEach(p => {
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = '⚖️ ' + p.name;
+      b.onclick = () => resolveSoloVote(p);
+      msActionsEl.appendChild(b);
+    });
+    const ab = document.createElement('button'); ab.className = 'mafia-btn';
+    ab.textContent = '🤷 Воздержаться'; ab.onclick = () => resolveSoloVote(null);
+    msActionsEl.appendChild(ab);
+  }
+}
+
+function resolveSoloNight() {
+  const v = mState.nightVictim;
+  if (v) { v.alive = false; logSolo('💀 Убит: ' + v.name, 'danger'); }
+  else logSolo('🌅 Без жертв.', 'good');
+  mState.nightVictim = null;
+  if (checkSoloWin()) return;
+  mState.phase = 'day';
+  renderSolo(); renderSoloActions();
+}
+
+function resolveSoloVote(target) {
+  if (target) {
+    target.alive = false;
+    logSolo('⚖️ Посажен: ' + target.name + (target.role === 'mafia' ? ' — МАФИЯ!' : ' — мирный.'), target.role === 'mafia' ? 'good' : 'danger');
+  } else logSolo('Воздержались.', 'info');
+  
+  if (checkSoloWin()) return;
+  mState.phase = 'night';
+  logSolo('🌙 Новая ночь...', 'info');
+  renderSolo(); renderSoloActions();
+}
+
+function checkSoloWin() {
+  const m = mState.players.filter(p => p.alive && p.role === 'mafia').length;
+  const c = mState.players.filter(p => p.alive && p.role !== 'mafia').length;
+  if (m === 0) {
+    mState.phase = 'over'; mState.winner = 'civilians';
+    logSolo('🎉 Город победил!', 'good'); renderSolo(); return true;
+  }
+  if (c === 0) {
+    mState.phase = 'over'; mState.winner = 'mafia';
+    logSolo('💀 Мафия победила.', 'danger'); renderSolo(); return true;
+  }
+  return false;
+}
+
+document.getElementById('ms-restart').onclick = initMafiaSolo;
+initMafiaSolo();
+
+
+/* ==========================================
+   ЛОГИКА ОНЛАЙН РЕЖИМА
+   ========================================== */
+let moOnline = null;
+const moCircleEl = document.getElementById('mo-circle');
+const moLogEl = document.getElementById('mo-log');
+const moActionsEl = document.getElementById('mo-actions');
+const moRoleEl = document.getElementById('mo-role');
+const moPhaseEl = document.getElementById('mo-phase');
+
+function showMoScreen(name) {
+  document.getElementById('mo-lobby').style.display = name === 'lobby' ? '' : 'none';
+  document.getElementById('mo-room').style.display = name === 'room' ? '' : 'none';
+}
+
+document.getElementById('mo-create').onclick = async () => {
+  const err = document.getElementById('mo-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'mafia', status: 'lobby', createdAt: Date.now(),
+      players: { p1: { name: 'Игрок 1', alive: true, role: null } },
+      hostId: 'p1', winner: null, nightVictim: null, votes: {}, log: {}
+    });
+    enterMoRoom(fb, code, 'p1', 'Игрок 1');
+  } catch(e) { err.textContent = e.message; }
+};
+
+document.getElementById('mo-join').onclick = async () => {
+  const err = document.getElementById('mo-error'); err.textContent = '';
+  let code = document.getElementById('mo-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return err.textContent = 'Код: 5 символов';
+  
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'mafia') throw new Error('Комната не найдена');
+    if (data.status !== 'lobby') throw new Error('Игра уже началась');
+    
+    const ids = Object.keys(data.players || {});
+    if (ids.length >= 8) throw new Error('Комната полна (макс. 8)');
+    
+    const nextId = 'p' + (ids.length + 1);
+    const name = 'Игрок ' + (ids.length + 1);
+    await fb.set(fb.ref('rooms/' + code + '/players/' + nextId), { name, alive: true, role: null });
+    enterMoRoom(fb, code, nextId, name);
+  } catch(e) { err.textContent = e.message; }
+};
+
+function enterMoRoom(fb, code, role, name) {
+  moOnline = { code, role, name, unsub: null };
+  document.getElementById('mo-room-code').textContent = code;
+  showMoScreen('room');
+  
+  moOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !moOnline) return;
+    renderMoRoom(data, role);
+  });
+  
+  setupChat('mo', code, name);
+}
+
+function renderMoRoom(data, myId) {
+  const players = data.players || {};
+  const ids = Object.keys(players);
+  moCircleEl.innerHTML = '';
+  const N = ids.length, R = 42;
+
+  // Рисуем круг
+  ids.forEach((pid, i) => {
+    const p = players[pid];
+    const angle = (i / N) * Math.PI * 2 - Math.PI / 2;
+    const x = 50 + R * Math.cos(angle), y = 50 + R * Math.sin(angle);
+    const seat = document.createElement('div');
+    seat.className = 'seat';
+    if (pid === myId) seat.classList.add('you');
+    if (!p.alive) seat.classList.add('dead');
+    
+    // Подсветка победы
+    if (data.status === 'finished') {
+      if (data.winner === 'mafia' && p.role === 'mafia') seat.classList.add('mafia-win');
+      if (data.winner === 'civilians' && p.role !== 'mafia' && p.alive) seat.classList.add('civ-win');
+    }
+    
+    seat.style.left = x + '%'; seat.style.top = y + '%';
+    seat.innerHTML = `<div>${escapeHtml(p.name).substring(0,8)}</div>` + 
+      (pid === myId ? `<div class="role-label">вы</div>` : '');
+    moCircleEl.appendChild(seat);
+  });
+
+  const me = players[myId];
+  if (!me) return;
+
+  // Роль
+  if (data.status === 'lobby') {
+    moRoleEl.innerHTML = '🕯️ Лобби — ждём игроков.';
+  } else if (me.role === 'mafia') {
+    moRoleEl.innerHTML = '🕵️ Вы — <b style="color:#f87171">МАФИЯ</b>.';
+  } else if (me.role === 'civilian') {
+    moRoleEl.innerHTML = '👤 Вы — <b style="color:#6ee7b7">МИРНЫЙ</b>.';
+  } else if (data.status === 'finished') {
+    moRoleEl.innerHTML = data.winner === 'mafia'
+      ? '💀 <b style="color:#f87171">Мафия победила.</b>'
+      : '🎉 <b style="color:#6ee7b7">Город победил!</b>';
+  }
+
+  // Фаза
+  if (data.status === 'lobby') moPhaseEl.textContent = `Игроков: ${ids.length}/8 (нужно 4+)`;
+  else if (data.status === 'night') moPhaseEl.textContent = '🌙 Ночь';
+  else if (data.status === 'day') moPhaseEl.textContent = '☀️ День — голосование';
+  else if (data.status === 'finished') moPhaseEl.textContent = 'Игра окончена';
+
+  // Лог
+  const logs = data.log || {};
+  moLogEl.innerHTML = '';
+  Object.values(logs).sort((a,b) => a.ts - b.ts).forEach(l => {
+    const d = document.createElement('div'); d.className = l.cls || '';
+    d.textContent = l.text; moLogEl.prepend(d);
+  });
+
+  // Кнопки действий
+  moActionsEl.innerHTML = '';
+
+  // Лобби
+  if (data.status === 'lobby') {
+    if (data.hostId === myId) {
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = ids.length < 4 ? 'Нужно 4+ игрока' : '▶️ Начать игру';
+      b.disabled = ids.length < 4;
+      b.onclick = () => startMoGame(myId);
+      moActionsEl.appendChild(b);
+    } else {
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = 'Ждём хоста...'; b.disabled = true;
+      moActionsEl.appendChild(b);
+    }
+    return;
+  }
+
+  // Ночь
+  if (data.status === 'night') {
+    if (!me.alive) {
+      moPhaseEl.textContent = '🌙 Ночь (вы мертвы)';
+    } else if (me.role === 'mafia') {
+      if (data.nightVictim) {
+        moPhaseEl.textContent = '🌙 Ждём остальных...';
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = 'Жертва выбрана'; b.disabled = true;
+        moActionsEl.appendChild(b);
+      } else {
+        ids.forEach(pid => {
+          const p = players[pid];
+          if (pid === myId || !p.alive) return;
+          const b = document.createElement('button'); b.className = 'mafia-btn';
+          b.textContent = '🔪 ' + p.name;
+          b.onclick = () => moNightPick(pid);
+          moActionsEl.appendChild(b);
+        });
+      }
+    } else {
+      moPhaseEl.textContent = '🌙 Мафия выбирает жертву...';
+    }
+    return;
+  }
+
+  // День
+  if (data.status === 'day') {
+    if (!me.alive) {
+      moPhaseEl.textContent = '☀️ День (вы мертвы — наблюдаете)';
+      return;
+    }
+    const myVote = data.votes && data.votes[myId];
+    if (myVote) {
+      moPhaseEl.textContent = `☀️ Ваш голос: ${players[myVote] ? players[myVote].name : '?'}. Ждём остальных...`;
+      const b = document.createElement('button'); b.className = 'mafia-btn';
+      b.textContent = 'Голос отдан'; b.disabled = true;
+      moActionsEl.appendChild(b);
+    } else {
+      moPhaseEl.textContent = '☀️ Голосуйте, кого посадить:';
+      ids.forEach(pid => {
+        const p = players[pid];
+        if (pid === myId || !p.alive) return;
+        const b = document.createElement('button'); b.className = 'mafia-btn';
+        b.textContent = '⚖️ ' + p.name;
+        b.onclick = () => moVote(pid);
+        moActionsEl.appendChild(b);
+      });
+      const ab = document.createElement('button'); ab.className = 'mafia-btn';
+      ab.textContent = '🤷 Воздержаться';
+      ab.onclick = () => moVote('abstain');
+      moActionsEl.appendChild(ab);
+    }
+  }
+}
+
+/* СИНХРОНИЗАЦИЯ ДЕЙСТВИЙ */
+async function addLog(fb, code, text, cls) {
+  await fb.push(fb.ref(`rooms/${code}/log`), { text, cls, ts: Date.now() });
+}
+
+async function startMoGame(myId) {
+  if (!FB) return;
+  await FB.runTransaction(FB.ref('rooms/' + moOnline.code), (data) => {
+    if (!data || data.status !== 'lobby') return;
+    const ids = Object.keys(data.players || {});
+    const mafiaIdx = Math.floor(Math.random() * ids.length);
+    ids.forEach((pid, i) => {
+      data.players[pid].role = i === mafiaIdx ? 'mafia' : 'civilian';
+      data.players[pid].alive = true;
+    });
+    data.status = 'night';
+    data.nightVictim = null;
+    data.votes = {};
+    data.log = {}; // очищаем старый лог
+    return data;
+  });
+  await addLog(FB, moOnline.code, '🌙 Ночь. Мафия просыпается...', 'info');
+}
+
+async function moNightPick(targetId) {
+  if (!FB) return;
+  await FB.set(FB.ref('rooms/' + moOnline.code + '/nightVictim'), targetId);
+}
+
+async function moVote(targetId) {
+  if (!FB) return;
+  await FB.set(FB.ref('rooms/' + moOnline.code + '/votes/' + moOnline.role), targetId);
+}
+
+// Глобальный слушатель для перехода фаз (вызывается при каждом onValue)
+async function advancePhase(data) {
+  if (!FB || !moOnline) return;
+  const code = moOnline.code;
+
+  // Ночь -> День
+  if (data.status === 'night' && data.nightVictim) {
+    const victimName = data.players[data.nightVictim]?.name || '?';
+    await FB.runTransaction(FB.ref('rooms/' + code), (d) => {
+      if (!d || d.status !== 'night' || !d.nightVictim) return;
+      d.players[d.nightVictim].alive = false;
+      d.nightVictim = null;
+      d.votes = {};
+      
+      const aliveM = Object.values(d.players).filter(p => p.alive && p.role === 'mafia').length;
+      const aliveC = Object.values(d.players).filter(p => p.alive && p.role === 'civilian').length;
+      
+      if (aliveM === 0) { d.status = 'finished'; d.winner = 'civilians'; }
+      else if (aliveC === 0) { d.status = 'finished'; d.winner = 'mafia'; }
+      else d.status = 'day';
+      return d;
+    });
+    await addLog(FB, code, `💀 Убит: ${victimName}`, 'danger');
+    if (data.status !== 'finished') await addLog(FB, code, '☀️ День. Город просыпается.', 'info');
+  }
+
+  // День -> Ночь (когда все проголосовали)
+  if (data.status === 'day') {
+    const aliveIds = Object.keys(data.players).filter(pid => data.players[pid].alive);
+    const votedIds = Object.keys(data.votes || {});
+    const allVoted = aliveIds.every(pid => votedIds.includes(pid));
+    
+    if (allVoted) {
+      await FB.runTransaction(FB.ref('rooms/' + code), (d) => {
+        if (!d || d.status !== 'day') return;
+        
+        const tally = {};
+        Object.values(d.votes).forEach(t => { if (t !== 'abstain') tally[t] = (tally[t] || 0) + 1; });
+        
+        let max = 0, maxT = [];
+        Object.entries(tally).forEach(([t, n]) => {
+          if (n > max) { max = n; maxT = [t]; }
+          else if (n === max) maxT.push(t);
+        });
+        
+        let killedId = null;
+        if (maxT.length > 0) {
+          killedId = maxT[Math.floor(Math.random() * maxT.length)];
+          d.players[killedId].alive = false;
+        }
+        
+        d.votes = {};
+        const aliveM = Object.values(d.players).filter(p => p.alive && p.role === 'mafia').length;
+        const aliveC = Object.values(d.players).filter(p => p.alive && p.role === 'civilian').length;
+        
+        if (aliveM === 0) { d.status = 'finished'; d.winner = 'civilians'; }
+        else if (aliveC === 0) { d.status = 'finished'; d.winner = 'mafia'; }
+        else d.status = 'night';
+        
+        return d;
+      });
+      
+      // Логируем результат голосования (упрощенно)
+      await addLog(FB, code, '⚖️ Город проголосовал.', 'info');
+    }
+  }
+}
+
+// Перехватываем renderMoRoom, чтобы вызывать advancePhase
+const _origRender = renderMoRoom;
+renderMoRoom = function(data, myId) {
+  _origRender(data, myId);
+  advancePhase(data).catch(e => console.error(e));
+};
+
+async function leaveMoRoom() {
+  if (FB && moOnline) {
+    try {
+      // Удаляем себя из игры, чтобы не ломать голосование
+      await FB.set(FB.ref(`rooms/${moOnline.code}/players/${moOnline.role}`), null);
+      await FB.set(FB.ref(`rooms/${moOnline.code}/status`), 'finished');
+    } catch(e){}
+  }
+  if (moOnline && moOnline.unsub) moOnline.unsub();
+  moOnline = null;
+  showMoScreen('lobby');
+  document.getElementById('mo-code-input').value = '';
+  document.getElementById('mo-error').textContent = '';
+}
+
+document.getElementById('mo-leave').onclick = leaveMoRoom;
+document.getElementById('mo-chat-send').onclick = () => sendChatTo('mo');
+document.getElementById('mo-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('mo'); };
+</script>
+</body>
+</html>
