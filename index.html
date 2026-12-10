@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project X Game</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<button class="settings-btn" id="settings-open" title="Настройки">⚙️</button>
+<div class="settings-overlay" id="settings-overlay">
+  <div class="settings-modal">
+    <button class="settings-close" id="settings-close">✕</button><h2>⚙️ Настройки</h2>
+    <div class="settings-tabs"><button class="settings-tab active" data-stab="graphics">🎨 Графика</button><button class="settings-tab" data-stab="controls">📱 Управление</button></div>
+    <div class="settings-pane active" id="pane-graphics">
+      <div class="settings-group"><div class="settings-group-title">Качество</div><div class="settings-quality"><button class="q-btn" data-q="low">Низкое<span class="q-sub">экономия</span></button><button class="q-btn" data-q="medium">Среднее<span class="q-sub">баланс</span></button><button class="q-btn" data-q="high">Высокое<span class="q-sub">красиво</span></button></div></div>
+      <div class="settings-group"><div class="settings-group-title">Эффекты</div><div class="settings-row"><label>Частицы фона</label><input type="range" id="set-particles" min="10" max="100" step="5"><span class="range-val" id="set-particles-val">70</span></div><div class="settings-row"><label>Свечение</label><div class="toggle" id="set-glow"></div></div><div class="settings-row"><label>Анимации</label><div class="toggle" id="set-anim"></div></div><div class="settings-row"><label>Кровь</label><div class="toggle" id="set-blood"></div></div><div class="settings-row"><label>Тряска</label><div class="toggle" id="set-shake"></div></div></div>
+    </div>
+    <div class="settings-pane" id="pane-controls"><div class="settings-group"><div class="settings-group-title">Тач</div><div class="settings-row"><label>Режим</label><select id="set-touch"><option value="auto">Авто</option><option value="always">Всегда</option><option value="off">Выкл</option></select></div><div class="settings-row"><label>Размер</label><input type="range" id="set-joysize" min="80" max="160" step="10"><span class="range-val" id="set-joysize-val">120</span></div><div class="settings-row"><label>Прозрачность</label><input type="range" id="set-joyopacity" min="30" max="100" step="5"><span class="range-val" id="set-joyopacity-val">70</span></div><div class="settings-row"><label>Сторона</label><select id="set-joyside"><option value="left">Слева</option><option value="right">Справа</option></select></div></div><div class="settings-group"><div class="settings-group-title">Змейка</div><div class="settings-row"><label>Управление</label><select id="set-snakeinput"><option value="swipe">Свайпы</option><option value="dpad">D-pad</option></select></div></div></div>
+  </div>
+</div>
+
+<div class="app">
+  <header><div class="badge">✦ mini-games ✦</div><h1>Project X Game</h1><p>Одиннадцать игр. Онлайн-режимы. Чат. Погнали.</p></header>
+  <main>
+    <div class="cards">
+      <a href="reaction.html" class="card"><span class="ico">⚡</span><h3>Реакция</h3><p>Жми как только станет зелёным.</p></a>
+      <a href="memory.html" class="card"><span class="ico">🧠</span><h3>Память</h3><p>Найди все пары.</p></a>
+      <a href="aim.html" class="card"><span class="ico">🎯</span><h3>Точность</h3><p>Двигающиеся мишени. Сложнее с каждым попаданием.</p></a>
+      <a href="guess.html" class="card"><span class="online-tag">ОНЛАЙН</span><span class="ico">🎲</span><h3>Угадай число</h3><p>Соло или с другом.</p></a>
+      <a href="snake.html" class="card"><span class="ico">🐍</span><h3>Змейка</h3><p>Классика.</p></a>
+      <a href="mafia.html" class="card"><span class="online-tag">ОНЛАЙН</span><span class="ico">🕵️</span><h3>Мафия</h3><p>Соло с ботами или с реальными людьми.</p></a>
+      <a href="zombie.html" class="card"><span class="ico">🧟</span><h3>Зомби-апокалипсис</h3><p>Top-down карта. Волны зомби.</p></a>
+      <a href="roulette.html" class="card"><span class="online-tag">ОНЛАЙН</span><span class="ico">🔫</span><h3>Русская рулетка</h3><p>Соло или онлайн.</p></a>
+      <a href="xo.html" class="card"><span class="online-tag">ОНЛАЙН</span><span class="ico">❌⭕</span><h3>Neon X-O</h3><p>Крестики-нолики онлайн.</p></a>
+      <a href="racing.html" class="card"><span class="online-tag">ОНЛАЙН</span><span class="ico">🏎️</span><h3>Гонки</h3><p>Соло с ботами или онлайн-заезд.</p></a>
+    </div>
+  </main>
+</div>
+<script src="common.js"></script>
+</body>
+</html>
