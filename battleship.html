@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Морской бой - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  /* Дополнительные стили для сетки Морского боя */
+  .bs-container { display: flex; gap: 20px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 20px; }
+  .bs-board-wrap { text-align: center; }
+  .bs-board-wrap h3 { font-size: 1rem; margin-bottom: 10px; color: #fca5a5; text-transform: uppercase; letter-spacing: 0.1em; }
+  .bs-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; background: rgba(220,38,38,.15); padding: 4px; border-radius: 8px; border: 1px solid var(--stroke); }
+  .bs-cell { width: clamp(20px, 6vw, 32px); height: clamp(20px, 6vw, 32px); background: rgba(10,4,4,.6); border-radius: 3px; cursor: pointer; transition: 0.2s; }
+  .bs-cell:hover { background: rgba(220,38,38,.4); }
+  .bs-cell.ship { background: #6ee7b7; }
+  .bs-cell.miss { background: #64748b; position: relative; }
+  .bs-cell.miss::after { content: '•'; color: #fff; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+  .bs-cell.hit { background: #dc2626; position: relative; }
+  .bs-cell.hit::after { content: '✕'; color: #fff; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+  .bs-cell.enemy { cursor: crosshair; }
+  .bs-cell.disabled { pointer-events: none; opacity: 0.7; }
+  
+  @media (max-width: 768px) {
+    .bs-container { flex-direction: column; align-items: center; gap: 30px; }
+    .bs-grid { gap: 1px; padding: 2px; }
+    .bs-cell { width: clamp(22px, 7vw, 28px); height: clamp(22px, 7vw, 28px); }
+  }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🚢 Морской бой</h2>
+    
+    <!-- ЛОББИ -->
+    <div id="bs-lobby">
+      <div class="online-box">
+        <h3>Морской бой онлайн</h3>
+        <p>Создайте комнату или войдите по коду. Корабли расставятся автоматически.</p>
+        <button class="btn" id="bs-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+        <div class="row">
+          <input type="text" id="bs-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+          <button class="btn-ghost" id="bs-join">Войти</button>
+        </div>
+        <p id="bs-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+      </div>
+    </div>
+
+    <!-- ОЖИДАНИЕ -->
+    <div id="bs-waiting" style="display:none">
+      <div class="online-box">
+        <h3>Комната создана</h3>
+        <div class="room-code-display" id="bs-room-code">—</div>
+        <div class="waiting-note">⏳ Ждём соперника...</div>
+        <button class="btn-ghost" id="bs-cancel" style="margin-top:16px">Отмена</button>
+      </div>
+    </div>
+
+    <!-- ИГРА -->
+    <div id="bs-play" style="display:none">
+      <div style="text-align:center; margin-bottom: 20px;" id="bs-status"></div>
+      
+      <div class="bs-container">
+        <div class="bs-board-wrap">
+          <h3>Твой флот</h3>
+          <div class="bs-grid" id="bs-my-board"></div>
+        </div>
+        <div class="bs-board-wrap">
+          <h3>Флот врага</h3>
+          <div class="bs-grid" id="bs-enemy-board"></div>
+        </div>
+      </div>
+
+      <div style="text-align:center; margin-top: 20px;">
+        <button class="btn" id="bs-ready" style="display:none;">✅ Готов к бою</button>
+      </div>
+
+      <div class="chat-panel" style="margin-top: 30px;">
+        <div class="chat-messages" id="bs-chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="bs-chat-input" placeholder="Сообщение...">
+          <button class="btn" id="bs-chat-send">→</button>
+        </div>
+      </div>
+      
+      <div style="text-align:center;margin-top:18px">
+        <button class="btn-ghost" id="bs-leave">Выйти</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+let bsOnline = null;
+let myBoard = [], enemyBoard = [];
+let myShots = [], enemyShots = [];
+let myReady = false, enemyReady = false;
+
+// --- ГЕНЕРАЦИЯ КОРАБЛЕЙ ---
+const SHIPS = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]; // Линкор, крейсеры, эсминцы, катера
+
+function generateBoard() {
+  let board = Array(100).fill(0);
+  
+  for (let size of SHIPS) {
+    let placed = false;
+    while (!placed) {
+      const isHoriz = Math.random() > 0.5;
+      const row = Math.floor(Math.random() * 10);
+      const col = Math.floor(Math.random() * 10);
+      
+      if (isHoriz && col + size > 10) continue;
+      if (!isHoriz && row + size > 10) continue;
+      
+      let canPlace = true;
+      const cells = [];
+      for (let i = 0; i < size; i++) {
+        const r = isHoriz ? row : row + i;
+        const c = isHoriz ? col + i : col;
+        const idx = r * 10 + c;
+        cells.push(idx);
+        
+        // Проверка, чтобы корабли не касались друг друга (включая углы)
+        if (board[idx] !== 0) { canPlace = false; break; }
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 10 && nc >= 0 && nc < 10) {
+              if (board[nr * 10 + nc] !== 0) { canPlace = false; }
+            }
+          }
+        }
+      }
+      if (canPlace) {
+        cells.forEach(idx => board[idx] = 1);
+        placed = true;
+      }
+    }
+  }
+  return board;
+}
+
+// --- ИНТЕРФЕЙС ---
+document.getElementById('bs-create').onclick = async () => {
+  const err = document.getElementById('bs-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    myBoard = generateBoard();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'battleship', status: 'waiting', createdAt: Date.now(),
+      turn: 'p1',
+      p1: { board: myBoard, shots: [], ready: false },
+      p2: null
+    });
+    enterBsRoom(fb, code, 'p1', 'Хост');
+  } catch(e) { err.textContent = e.message; }
+};
+
+document.getElementById('bs-join').onclick = async () => {
+  const err = document.getElementById('bs-error'); err.textContent = '';
+  const code = document.getElementById('bs-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return err.textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const data = snap.val();
+    if (!data || data.game !== 'battleship') throw new Error('Комната не найдена');
+    if (data.p2) throw new Error('Комната уже занята');
+    
+    myBoard = generateBoard();
+    await fb.set(fb.ref('rooms/' + code + '/p2'), { board: myBoard, shots: [], ready: false });
+    enterBsRoom(fb, code, 'p2', 'Гость');
+  } catch(e) { err.textContent = e.message; }
+};
+
+document.getElementById('bs-cancel').onclick = () => leaveBsRoom();
+document.getElementById('bs-leave').onclick = () => leaveBsRoom();
+document.getElementById('bs-chat-send').onclick = () => sendChatTo('bs');
+document.getElementById('bs-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('bs'); };
+
+function enterBsRoom(fb, code, role, name) {
+  bsOnline = { code, role, name, unsub: null };
+  window._bsOnline = bsOnline;
+  document.getElementById('bs-room-code').textContent = code;
+  showBsScreen('waiting');
+  
+  bsOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const data = snap.val();
+    if (!data || !bsOnline) return;
+    renderBsRoom(data, role);
+  });
+  setupChat('bs', code, name);
+}
+
+function showBsScreen(name) {
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('bs-' + s);
+    if (el) el.style.display = s === name ? '' : 'none';
+  });
+}
+
+function renderBsRoom(data, role) {
+  if (!data.p2) return showBsScreen('waiting'); // Ждём игрока
+  
+  showBsScreen('play');
+  
+  const me = data[role];
+  const enemy = data[role === 'p1' ? 'p2' : 'p1'];
+  if (!me || !enemy) return;
+  
+  myReady = me.ready;
+  enemyReady = enemy.ready;
+  
+  // Статус
+  const statusEl = document.getElementById('bs-status');
+  const readyBtn = document.getElementById('bs-ready');
+  
+  if (!myReady) {
+    statusEl.innerHTML = '<span class="online-status-badge opp-turn">Расставляем корабли...</span>';
+    readyBtn.style.display = 'inline-block';
+  } else if (!enemyReady) {
+    statusEl.innerHTML = '<span class="online-status-badge opp-turn">⏳ Ждём, пока враг расставит корабли...</span>';
+    readyBtn.style.display = 'none';
+  } else {
+    // Игра началась
+    readyBtn.style.display = 'none';
+    if (data.turn === role) {
+      statusEl.innerHTML = '<span class="online-status-badge your-turn">🎯 Твой ход! Стреляй по врагу</span>';
+    } else {
+      statusEl.innerHTML = '<span class="online-status-badge opp-turn">⏳ Ход врага. Жди...</span>';
+    }
+  }
+  
+  document.getElementById('bs-ready').onclick = async () => {
+    const fb = await initFB();
+    await fb.set(fb.ref(`rooms/${bsOnline.code}/${role}/ready`), true);
+  };
+  
+  // Отрисовка сеток
+  renderGrid('bs-my-board', me.board, enemy.shots, false, data);
+  renderGrid('bs-enemy-board', enemy.board, me.shots, true, data, role);
+}
+
+function renderGrid(containerId, myShips, enemyShots, isEnemyGrid, data, role) {
+  const grid = document.getElementById(containerId);
+  grid.innerHTML = '';
+  
+  for (let i = 0; i < 100; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'bs-cell';
+    
+    // Для моего поля: есть ли там мой корабль и попал ли враг
+    if (!isEnemyGrid) {
+      if (myShips[i] === 1) cell.classList.add('ship');
+      if (enemyShots[i] === 1) { // Враг стрелял сюда
+        cell.classList.remove('ship');
+        if (myShips[i] === 1) cell.classList.add('hit');
+        else cell.classList.add('miss');
+      }
+    } 
+    // Для поля врага: попал ли я и есть ли там корабль (виден только после потопления или окончания игры)
+    else {
+      if (enemyShots[i] === 1) { // Я стрелял сюда
+        if (myShips[i] === 1) cell.classList.add('hit'); // Я попал (myShips здесь это вражеский board)
+        else cell.classList.add('miss');
+      }
+      
+      // Можно ли стрелять?
+      const gameStarted = data.p1.ready && data.p2.ready;
+      const canShoot = gameStarted && data.turn === role && enemyShots[i] !== 1;
+      
+      if (canShoot) {
+        cell.classList.add('enemy');
+        cell.onclick = () => fireShot(i);
+      } else {
+        cell.classList.add('disabled');
+      }
+    }
+    grid.appendChild(cell);
+  }
+}
+
+async function fireShot(index) {
+  if (!FB || !bsOnline) return;
+  const fb = FB;
+  
+  await fb.runTransaction(fb.ref('rooms/' + bsOnline.code), (data) => {
+    if (!data || !data.p1.ready || !data.p2.ready) return; // Игра не началась
+    if (data.turn !== bsOnline.role) return; // Не твой ход
+    
+    const me = data[bsOnline.role];
+    const enemy = data[bsOnline.role === 'p1' ? 'p2' : 'p1'];
+    
+    if (me.shots[index] === 1) return; // Уже стрелял
+    
+    // Ставим выстрел
+    me.shots[index] = 1;
+    
+    // Проверяем, попал ли
+    const isHit = enemy.board[index] === 1;
+    
+    // Проверяем, потоплен ли весь флот врага
+    let enemyShipCells = 0;
+    let enemyHits = 0;
+    for(let i=0; i<100; i++) {
+      if (enemy.board[i] === 1) {
+        enemyShipCells++;
+        if (me.shots[i] === 1) enemyHits++;
+      }
+    }
+    
+    if (enemyHits >= enemyShipCells) {
+      data.status = 'finished';
+      data.winner = bsOnline.role;
+    } else {
+      if (!isHit) {
+        // Промах — передаем ход
+        data.turn = data.turn === 'p1' ? 'p2' : 'p1';
+      }
+    }
+    
+    return data;
+  });
+}
+
+// Проверка окончания игры
+const _origRenderBs = renderBsRoom;
+renderBsRoom = function(data, role) {
+  _origRenderBs(data, role);
+  
+  if (data.status === 'finished') {
+    showBsScreen('play');
+    const statusEl = document.getElementById('bs-status');
+    if (data.winner === role) {
+      statusEl.innerHTML = '<span class="online-status-badge win" style="font-size:1.2rem;padding:10px 20px">🏆 ТЫ ПОБЕДИЛ!</span>';
+    } else {
+      statusEl.innerHTML = '<span class="online-status-badge lose" style="font-size:1.2rem;padding:10px 20px">💀 ФЛОТ ПОТОПЛЕН...</span>';
+    }
+    
+    // Блокируем кнопки
+    document.querySelectorAll('.bs-cell').forEach(c => {
+      c.classList.add('disabled');
+      c.onclick = null;
+    });
+  }
+};
+
+async function leaveBsRoom() {
+  if (FB && bsOnline) {
+    try {
+      await FB.set(FB.ref('rooms/' + bsOnline.code + '/status'), 'finished');
+      await FB.set(FB.ref('rooms/' + bsOnline.code + '/' + bsOnline.role), null);
+    } catch(e){}
+  }
+  if (bsOnline && bsOnline.unsub) bsOnline.unsub();
+  if (bsOnline && bsOnline.chatUnsub) bsOnline.chatUnsub();
+  bsOnline = null;
+  window._bsOnline = null;
+  showBsScreen('lobby');
+  document.getElementById('bs-code-input').value = '';
+  document.getElementById('bs-error').textContent = '';
+}
+</script>
+</body>
+</html>
