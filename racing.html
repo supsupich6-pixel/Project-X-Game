@@ -7,230 +7,443 @@
 <body>
 <div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
 <canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
 <div class="app">
   <a href="index.html" class="back">← В меню</a>
   <div class="panel">
     <h2>🏎️ Гонки</h2>
-    <div class="mode-tabs"><button class="mode-tab active" data-racemode="solo">Соло</button><button class="mode-tab" data-racemode="online">Онлайн</button></div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-racemode="solo">Соло</button>
+      <button class="mode-tab" data-racemode="online">Онлайн</button>
+    </div>
     
+    <!-- СОЛО -->
     <div id="race-solo">
-      <p class="hint">Уворачивайся от красных машин.</p>
-      <div class="race-hud"><div>Скорость: <b id="race-speed">0</b></div><div>Счёт: <b id="race-score">0</b></div></div>
+      <p class="hint">Уворачивайся от красных машин. Доезжай до финиша!</p>
+      <div class="race-hud">
+        <div>Скорость: <b id="race-speed">0</b></div>
+        <div>Дистанция: <b id="race-score">0</b></div>
+      </div>
+      <div style="max-width:400px;margin:0 auto 12px;background:rgba(220,38,38,.15);height:8px;border-radius:4px;overflow:hidden">
+        <div id="race-progress" style="height:100%;width:0%;background:linear-gradient(90deg,#dc2626,#f87171);transition:width .1s"></div>
+      </div>
       <canvas id="race-canvas" width="400" height="600"></canvas>
-      <div class="race-controls"><div class="race-btn" id="race-left">◀</div><div class="race-btn" id="race-right">▶</div></div>
+      <div class="race-controls">
+        <div class="race-btn" id="race-left">◀</div>
+        <div class="race-btn" id="race-right">▶</div>
+      </div>
       <div style="text-align:center;margin-top:16px"><button class="btn" id="race-restart">Старт / Заново</button></div>
     </div>
 
+    <!-- ОНЛАЙН -->
     <div id="race-online" style="display:none">
-      <div id="ro-lobby"><div class="online-box"><h3>Гонка с другом</h3><button class="btn" id="ro-create" style="margin-bottom:16px">🎮 Создать заезд</button><div class="row"><input type="text" id="ro-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700"><button class="btn-ghost" id="ro-join">Войти</button></div><p id="ro-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p></div></div>
-      <div id="ro-waiting" style="display:none"><div class="online-box"><h3>Комната создана</h3><div class="room-code-display" id="ro-room-code">—</div><div class="waiting-note">⏳ Ждём соперника...</div><button class="btn-ghost" id="ro-cancel" style="margin-top:16px">Отмена</button></div></div>
+      <div id="ro-lobby">
+        <div class="online-box">
+          <h3>Гонка с другом</h3>
+          <p>Кто доедет до финиша первым?</p>
+          <button class="btn" id="ro-create" style="margin-bottom:16px">🎮 Создать заезд</button>
+          <div class="row">
+            <input type="text" id="ro-code-input" placeholder="Код (5 символов)" maxlength="5" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700">
+            <button class="btn-ghost" id="ro-join">Войти</button>
+          </div>
+          <p id="ro-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+        </div>
+      </div>
+      
+      <div id="ro-waiting" style="display:none">
+        <div class="online-box">
+          <h3>Комната создана</h3>
+          <div class="room-code-display" id="ro-room-code">—</div>
+          <div class="waiting-note">⏳ Ждём соперника...</div>
+          <button class="btn-ghost" id="ro-cancel" style="margin-top:16px">Отмена</button>
+        </div>
+      </div>
+      
       <div id="ro-play" style="display:none">
-        <div class="race-hud"><div>Ты: <b id="ro-score-p1">0</b></div><div>Враг: <b id="ro-score-p2">0</b></div></div>
+        <div class="race-hud">
+          <div>Ты: <b id="ro-score-p1">0%</b></div>
+          <div>Враг: <b id="ro-score-p2">0%</b></div>
+        </div>
+        <div style="max-width:400px;margin:0 auto 8px;background:rgba(220,38,38,.15);height:6px;border-radius:3px;overflow:hidden">
+          <div id="ro-progress-p1" style="height:100%;width:0%;background:linear-gradient(90deg,#dc2626,#f87171);transition:width .1s"></div>
+        </div>
+        <div style="max-width:400px;margin:0 auto 12px;background:rgba(120,120,120,.15);height:6px;border-radius:3px;overflow:hidden">
+          <div id="ro-progress-p2" style="height:100%;width:0%;background:linear-gradient(90deg,#6b7280,#9ca3af);transition:width .1s"></div>
+        </div>
         <canvas id="race-canvas-online" width="400" height="600"></canvas>
-        <div class="race-controls"><div class="race-btn" id="ro-left">◀</div><div class="race-btn" id="ro-right">▶</div></div>
-        <div class="chat-panel"><div class="chat-messages" id="ro-chat-messages"></div><div class="chat-input-row"><input type="text" id="ro-chat-input" placeholder="Сообщение..."><button class="btn" id="ro-chat-send">→</button></div></div>
-        <div style="text-align:center;margin-top:18px"><button class="btn-ghost" id="ro-leave">Выйти</button></div>
+        <div class="race-controls">
+          <div class="race-btn" id="ro-left">◀</div>
+          <div class="race-btn" id="ro-right">▶</div>
+        </div>
+        
+        <div id="ro-result-banner" style="display:none;text-align:center;margin-top:16px;padding:16px;border-radius:12px;background:rgba(220,38,38,.15);font-size:1.2rem;font-weight:700"></div>
+        
+        <div class="chat-panel">
+          <div class="chat-messages" id="ro-chat-messages"></div>
+          <div class="chat-input-row">
+            <input type="text" id="ro-chat-input" placeholder="Сообщение...">
+            <button class="btn" id="ro-chat-send">→</button>
+          </div>
+        </div>
+        
+        <div style="text-align:center;margin-top:18px">
+          <button class="btn-ghost" id="ro-leave">Выйти в лобби</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
+
 <script src="common.js"></script>
 <script>
-let raceGame = null, soloKeys = {left:false, right:false}, roState = null;
+const TARGET_DIST = 6000; // Дистанция до финиша
+let raceGame = null, soloKeys = {left:false, right:false};
+let roOnline = null;
 
-function initRace(){
-  document.querySelectorAll('[data-racemode]').forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll('[data-racemode]').forEach(t => t.classList.toggle('active', t === tab));
-      document.getElementById('race-solo').style.display = tab.dataset.racemode === 'solo' ? '' : 'none';
-      document.getElementById('race-online').style.display = tab.dataset.racemode === 'online' ? '' : 'none';
-      if (tab.dataset.racemode === 'online') showROScreen('lobby'); else { if(raceGame) raceGame.stop(); }
-    };
-  });
-  document.getElementById('ro-create').onclick = async () => { const fb = await initFB(); const code = genCode(); await fb.set(fb.ref('rooms/'+code), {game:'racing', status:'waiting', players:{p1:{name:'Хост'}}, p1:{score:0,x:180}, p2:{score:0,x:180}}); enterRORoom(fb, code, 'p1', 'Хост'); };
-  document.getElementById('ro-join').onclick = async () => { let c = document.getElementById('ro-code-input').value.toUpperCase().trim(); if(c.length!==5) return; const fb = await initFB(); const snap = await fb.get(fb.ref('rooms/'+c)); const d = snap.val(); if(!d||d.game!=='racing'||d.status!=='waiting') return; await fb.set(fb.ref('rooms/'+c+'/players/p2'),{name:'Гость'}); await fb.set(fb.ref('rooms/'+c+'/status'),'playing'); enterRORoom(fb, c, 'p2', 'Гость'); };
-  document.getElementById('ro-cancel').onclick = () => showROScreen('lobby');
-  document.getElementById('ro-leave').onclick = () => showROScreen('lobby');
-  document.getElementById('ro-chat-send').onclick = () => sendChatTo('ro');
-  document.getElementById('race-restart').onclick = startSoloRace;
-  
-  const bindBtn = (id, isLeft) => { 
-    const el = document.getElementById(id); if(!el) return; 
-    const set = v => soloKeys[isLeft?'left':'right']=v; 
-    el.onmousedown=el.ontouchstart=(e)=>{e.preventDefault();set(true);}; 
-    el.onmouseup=el.ontouchend=el.onmouseleave=()=>set(false); 
+document.querySelectorAll('[data-racemode]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('[data-racemode]').forEach(t => t.classList.toggle('active', t === tab));
+    document.getElementById('race-solo').style.display = tab.dataset.racemode === 'solo' ? '' : 'none';
+    document.getElementById('race-online').style.display = tab.dataset.racemode === 'online' ? '' : 'none';
+    if (tab.dataset.racemode === 'online') showROScreen('lobby');
+    else { if (raceGame) { raceGame.stop(); raceGame = null; } }
   };
-  bindBtn('race-left', true); bindBtn('race-right', false); bindBtn('ro-left', true); bindBtn('ro-right', false);
+});
+
+function showROScreen(name){
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('ro-' + s);
+    if (el) el.style.display = s === name ? '' : 'none';
+  });
 }
 
-function showROScreen(name){ ['lobby','waiting','play'].forEach(s => { const el = document.getElementById('ro-'+s); if(el) el.style.display = s===name?'':'none'; }); }
+// Привязка кнопок (мышь + тач)
+const bindBtn = (id, isLeft) => {
+  const el = document.getElementById(id); if (!el) return;
+  const set = v => soloKeys[isLeft ? 'left' : 'right'] = v;
+  el.onmousedown = el.ontouchstart = (e) => { e.preventDefault(); set(true); };
+  el.onmouseup = el.ontouchend = el.onmouseleave = () => set(false);
+};
+bindBtn('race-left', true); bindBtn('race-right', false);
+bindBtn('ro-left', true); bindBtn('ro-right', false);
 
-// --- СОЛО ГОНКИ (ИСПРАВЛЕНО) ---
+/* ==========================================
+   СОЛО РЕЖИМ
+   ========================================== */
+document.getElementById('race-restart').onclick = startSoloRace;
+
 function startSoloRace(){
-  if(raceGame) raceGame.stop(); 
-  const cnv = document.getElementById('race-canvas'), ctx = cnv.getContext('2d'); 
+  if (raceGame) raceGame.stop();
+  const cnv = document.getElementById('race-canvas'), ctx = cnv.getContext('2d');
   const W = 400, H = 600;
-  let pX = 180, speed = 3, score = 0, obs = [], alive = true, paused = false, raf = null;
-
-  function update(){ 
-    if(!alive || paused) return; 
-    if(soloKeys.left) pX-=5; 
-    if(soloKeys.right) pX+=5; 
-    pX=Math.max(0, Math.min(W-40, pX)); 
+  let pX = 180, dist = 0, speed = 4, obs = [], alive = true, paused = false, raf = null, finished = false;
+  
+  document.getElementById('race-progress').style.width = '0%';
+  document.getElementById('race-score').textContent = '0';
+  document.getElementById('race-speed').textContent = '0';
+  
+  function update(){
+    if (!alive || paused || finished) return;
+    if (soloKeys.left) pX -= 5;
+    if (soloKeys.right) pX += 5;
+    pX = Math.max(0, Math.min(W - 40, pX));
     
-    obs.forEach(o=>o.y+=speed); 
-    obs=obs.filter(o=>o.y<H+100); 
+    // Спавн препятствий
+    if (Math.random() < 0.03) obs.push({x: Math.floor(Math.random()*3)*(W/3)+10, y: -100, w: 60, h: 100});
+    obs.forEach(o => o.y += speed);
+    obs = obs.filter(o => o.y < H + 100);
     
-    if(Math.random()<0.03) obs.push({x:Math.floor(Math.random()*3)*(W/3)+10, y:-100, w:60, h:100}); 
-    
-    // ПРАВИЛЬНАЯ ПРОВЕРКА КОЛЛИЗИЙ (AABB)
+    // Честная проверка коллизий (AABB)
     const pY = H - 100, pW = 40, pH = 80;
-    obs.forEach(o=>{ 
-      if(pX < o.x + o.w && pX + pW > o.x && pY < o.y + o.h && pY + pH > o.y){ 
-        alive = false; 
-      } 
-    }); 
-
-    if (alive) {
-      speed+=0.001; 
-      score+=Math.floor(speed); 
-      document.getElementById('race-speed').textContent=Math.floor(speed*10); 
-      document.getElementById('race-score').textContent=score; 
+    for (const o of obs) {
+      if (pX < o.x + o.w && pX + pW > o.x && pY < o.y + o.h && pY + pH > o.y) {
+        dist = Math.max(0, dist - 500); // Штраф
+        o.y = H + 100; // Убираем машину
+      }
     }
-  }
-
-  function draw(){ 
-    ctx.fillStyle='#1a1a1a'; ctx.fillRect(0,0,W,H); 
-    ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.setLineDash([20,20]); 
-    ctx.beginPath(); ctx.moveTo(W/3,0); ctx.lineTo(W/3,H); ctx.stroke(); 
-    ctx.beginPath(); ctx.moveTo(W*2/3,0); ctx.lineTo(W*2/3,H); ctx.stroke(); 
-    ctx.setLineDash([]); 
     
-    ctx.fillStyle='#dc2626'; obs.forEach(o=>ctx.fillRect(o.x,o.y,o.w,o.h)); 
+    if (dist < TARGET_DIST) {
+      dist += speed;
+      speed = Math.min(10, 4 + dist / 2000);
+    }
     
-    ctx.fillStyle='#f87171'; ctx.fillRect(pX, H-100, 40, 80); 
+    const pct = Math.min(100, (dist / TARGET_DIST) * 100);
+    document.getElementById('race-progress').style.width = pct + '%';
+    document.getElementById('race-score').textContent = Math.floor(dist);
+    document.getElementById('race-speed').textContent = Math.floor(speed * 10);
     
-    if(!alive){
-      ctx.fillStyle='rgba(0,0,0,.8)'; ctx.fillRect(0,0,W,H);
-      ctx.fillStyle='#f87171'; ctx.font='30px Segoe UI'; ctx.textAlign='center';
-      ctx.fillText('АВАРИЯ!', W/2, H/2);
-      ctx.fillStyle='#fff'; ctx.font='20px Segoe UI';
-      ctx.fillText('Счёт: '+score, W/2, H/2+30);
-    } 
-  }
-
-  function loop(){ 
-    if(!raceGame) return; 
-    update(); draw(); 
-    raf=requestAnimationFrame(loop); 
+    if (dist >= TARGET_DIST) finished = true;
   }
   
-  raceGame = { 
-    stop(){ if(raf) cancelAnimationFrame(raf); }, 
-    pause(){paused=true;}, 
-    resume(){paused=false;} 
-  }; 
+  function draw(){
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.setLineDash([20,20]);
+    ctx.beginPath(); ctx.moveTo(W/3, 0); ctx.lineTo(W/3, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*2/3, 0); ctx.lineTo(W*2/3, H); ctx.stroke();
+    ctx.setLineDash([]);
+    
+    if (dist > TARGET_DIST - 1500) {
+      ctx.fillStyle = 'rgba(16,185,129,.5)';
+      ctx.fillRect(0, 0, W, 30);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Segoe UI'; ctx.textAlign = 'center';
+      ctx.fillText('ФИНИШ', W/2, 22);
+    }
+    
+    ctx.fillStyle = '#dc2626'; obs.forEach(o => ctx.fillRect(o.x, o.y, o.w, o.h));
+    ctx.fillStyle = '#f87171'; ctx.fillRect(pX, H - 100, 40, 80);
+    
+    if (finished) {
+      ctx.fillStyle = 'rgba(10,4,4,.85)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#6ee7b7'; ctx.font = '30px Segoe UI'; ctx.textAlign = 'center';
+      ctx.fillText('ФИНИШ!', W/2, H/2 - 20);
+      ctx.fillStyle = '#fff'; ctx.font = '18px Segoe UI';
+      ctx.fillText('Дистанция: ' + Math.floor(dist), W/2, H/2 + 20);
+    }
+  }
+  
+  function loop(){ if (!raceGame) return; update(); draw(); raf = requestAnimationFrame(loop); }
+  raceGame = { stop(){ if (raf) cancelAnimationFrame(raf); }, pause(){ paused = true; }, resume(){ paused = false; } };
   loop();
 }
 
-// --- ОНЛАЙН ГОНКИ (ИСПРАВЛЕНО) ---
+/* ==========================================
+   ОНЛАЙН РЕЖИМ
+   ========================================== */
+document.getElementById('ro-create').onclick = async () => {
+  const err = document.getElementById('ro-error'); err.textContent = '';
+  try {
+    const fb = await initFB();
+    const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'racing', status: 'waiting', createdAt: Date.now(),
+      p1: { name: 'Хост', dist: 0, finished: false, finishTime: null },
+      p2: { name: 'Гость', dist: 0, finished: false, finishTime: null }
+    });
+    enterRORoom(fb, code, 'p1', 'Хост');
+  } catch(e) { err.textContent = e.message; }
+};
+
+document.getElementById('ro-join').onclick = async () => {
+  const err = document.getElementById('ro-error'); err.textContent = '';
+  const code = document.getElementById('ro-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return err.textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const d = snap.val();
+    if (!d || d.game !== 'racing') throw new Error('Комната не найдена');
+    if (d.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterRORoom(fb, code, 'p2', 'Гость');
+  } catch(e) { err.textContent = e.message; }
+};
+
 function enterRORoom(fb, code, role, name){
-  roState = {code, role, name, unsub:null}; 
-  document.getElementById('ro-room-code').textContent=code; 
+  roOnline = { code, role, name, unsub: null, chatUnsub: null };
+  window._roOnline = roOnline; // ВАЖНО для работы чата
+  document.getElementById('ro-room-code').textContent = code;
   showROScreen('waiting');
   
-  roState.unsub = fb.onValue(fb.ref('rooms/'+code), snap => { 
-    const d = snap.val(); if(!d) return; 
-    if(d.status==='waiting') showROScreen('waiting'); 
-    else if(d.status==='playing' && document.getElementById('ro-play').style.display==='none') startOnlineRace(fb, code, role, d); 
+  roOnline.unsub = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const d = snap.val();
+    if (!d || !roOnline) return;
+    if (d.status === 'waiting') showROScreen('waiting');
+    else if (d.status === 'playing' && document.getElementById('ro-play').style.display === 'none') {
+      startOnlineRace(fb, code, role, d);
+    }
   });
+  
   setupChat('ro', code, name);
 }
 
-function startOnlineRace(fb, code, role, initialData){
-  showROScreen('play'); 
-  const cnv = document.getElementById('race-canvas-online'), ctx = cnv.getContext('2d'); 
-  const W=400, H=600;
-  let myX=180, enX=role==='p1'?initialData.p2.x:initialData.p1.x; 
-  let myScore=0, enScore=role==='p1'?initialData.p2.score:initialData.p1.score, obs=[], alive=true, paused=false, raf=null, sync=0;
-  let enY = H - 200; // Враг чуть выше
+document.getElementById('ro-cancel').onclick = () => leaveRORoom();
+document.getElementById('ro-leave').onclick = () => leaveRORoom();
+document.getElementById('ro-chat-send').onclick = () => sendChatTo('ro');
+document.getElementById('ro-chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatTo('ro'); };
 
-  const upd = fb.onValue(fb.ref('rooms/'+code), snap => { 
-    const d=snap.val(); if(!d) return; 
-    const opp=role==='p1'?d.p2:d.p1; 
-    enX+=(opp.x-enX)*0.2; 
-    enScore=opp.score; 
-    document.getElementById('ro-score-p1').textContent=role==='p1'?myScore:enScore; 
-    document.getElementById('ro-score-p2').textContent=role==='p1'?enScore:myScore; 
-  });
-
-  function update() {
-    if(!alive || paused) return;
-    if(soloKeys.left) myX-=6; 
-    if(soloKeys.right) myX+=6; 
-    myX=Math.max(0, Math.min(W-40, myX));
-    
-    if(Math.random()<0.03) obs.push({x:Math.floor(Math.random()*3)*(W/3)+10, y:-100, w:60, h:100}); 
-    obs.forEach(o=>o.y+=5); 
-    obs=obs.filter(o=>o.y<H);
-
-    // ПРАВИЛЬНАЯ ПРОВЕРКА КОЛЛИЗИЙ С ПРЕПЯТСТВИЯМИ
-    const pY = H - 100, pW = 40, pH = 80;
-    obs.forEach(o=>{
-      if(myX < o.x + o.w && myX + pW > o.x && pY < o.y + o.h && pY + pH > o.y){ 
-        alive = false; 
+async function leaveRORoom(){
+  if (roOnline) {
+    try {
+      if (FB) {
+        // Удаляем себя, чтобы враг увидел, что мы вышли
+        await FB.set(FB.ref('rooms/' + roOnline.code + '/status'), 'finished');
+        await FB.set(FB.ref('rooms/' + roOnline.code + '/' + roOnline.role), null);
       }
-    });
-
-    if (alive) {
-      sync++; 
-      if(sync>6){ 
-        sync=0; 
-        const u={}; u[role]={x:myX,score:myScore}; 
-        fb.set(fb.ref('rooms/'+code+'/'+role),u[role]).catch(()=>{}); 
-      }
-      myScore += 1;
-      // Обновляем локальный счет
-      document.getElementById('ro-score-p1').textContent = role==='p1'?myScore:enScore;
-      document.getElementById('ro-score-p2').textContent = role==='p1'?enScore:myScore;
-    }
+    } catch(e){}
+    if (roOnline.unsub) roOnline.unsub();
+    if (roOnline.chatUnsub) roOnline.chatUnsub();
+    roOnline = null;
+    window._roOnline = null;
   }
-
-  function draw() {
-    ctx.fillStyle='#1a1a1a'; ctx.fillRect(0,0,W,H); 
-    ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.setLineDash([20,20]); 
-    ctx.beginPath(); ctx.moveTo(W/3,0); ctx.lineTo(W/3,H); ctx.stroke(); 
-    ctx.beginPath(); ctx.moveTo(W*2/3,0); ctx.lineTo(W*2/3,H); ctx.stroke(); 
-    ctx.setLineDash([]);
-    
-    ctx.fillStyle='#dc2626'; obs.forEach(o=>ctx.fillRect(o.x,o.y,o.w,o.h));
-    ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.fillRect(enX,enY,40,80);
-    ctx.fillStyle='#f87171'; ctx.fillRect(myX,H-100,40,80); 
-    
-    if(!alive){
-      ctx.fillStyle='rgba(0,0,0,.8)'; ctx.fillRect(0,0,W,H);
-      ctx.fillStyle='#f87171'; ctx.font='30px Segoe UI'; ctx.textAlign='center';
-      ctx.fillText('АВАРИЯ!', W/2, H/2);
-      ctx.fillStyle='#fff'; ctx.font='20px Segoe UI';
-      ctx.fillText('Ваш счёт: '+myScore, W/2, H/2+30);
-    }
-  }
-
-  function loop(){ 
-    if(!raceGame) return; 
-    update(); draw(); 
-    raf=requestAnimationFrame(loop); 
-  }
-  
-  raceGame = { 
-    stop(){ if(raf) cancelAnimationFrame(raf); if(upd) upd(); }, 
-    pause(){paused=true;}, 
-    resume(){paused=false;} 
-  }; 
-  loop();
+  if (raceGame) { raceGame.stop(); raceGame = null; }
+  showROScreen('lobby');
+  document.getElementById('ro-code-input').value = '';
+  document.getElementById('ro-error').textContent = '';
+  document.getElementById('ro-result-banner').style.display = 'none';
 }
 
-initRace();
+function startOnlineRace(fb, code, role, initialData){
+  showROScreen('play');
+  const cnv = document.getElementById('race-canvas-online'), ctx = cnv.getContext('2d');
+  const W = 400, H = 600;
+  let pX = 180, dist = 0, speed = 4, obs = [], paused = false, raf = null;
+  let finished = false, finishTime = null, winTimer = null;
+  let enemyDist = 0, enemyFinished = false, enemyFinishTime = null;
+  let won = null;
+  let syncTimer = 0;
+  
+  document.getElementById('ro-result-banner').style.display = 'none';
+  document.getElementById('ro-score-p1').textContent = '0%';
+  document.getElementById('ro-score-p2').textContent = '0%';
+  document.getElementById('ro-progress-p1').style.width = '0%';
+  document.getElementById('ro-progress-p2').style.width = '0%';
+
+  // Слушаем изменения в комнате
+  const upd = fb.onValue(fb.ref('rooms/' + code), (snap) => {
+    const d = snap.val();
+    if (!d) return;
+    
+    // Если комната закрыта (враг вышел)
+    if (d.status === 'finished' && won === null) {
+      if (!finished) { won = true; endGame(true); }
+      return;
+    }
+    
+    const opp = role === 'p1' ? d.p2 : d.p1;
+    if (!opp) return; // Ждём врага
+    
+    enemyDist = opp.dist || 0;
+    enemyFinished = opp.finished || false;
+    enemyFinishTime = opp.finishTime;
+    
+    updateEnemyUI();
+    checkWin();
+  });
+  
+  function updateEnemyUI() {
+    const pct = Math.min(100, (enemyDist / TARGET_DIST) * 100);
+    document.getElementById('ro-progress-p2').style.width = pct + '%';
+    document.getElementById('ro-score-p2').textContent = Math.floor(pct) + '%';
+  }
+  
+  function checkWin() {
+    if (won !== null) return;
+    if (finished && enemyFinished) {
+      won = finishTime <= enemyFinishTime;
+      endGame(won);
+    } else if (enemyFinished) {
+      won = false; endGame(false);
+    } else if (finished && !winTimer) {
+      winTimer = setTimeout(() => {
+        if (won !== null) return;
+        if (!enemyFinished) { won = true; endGame(true); }
+      }, 1500);
+    }
+  }
+  
+  function endGame(win) {
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    const banner = document.getElementById('ro-result-banner');
+    banner.style.display = 'block';
+    banner.style.background = win ? 'rgba(16,185,129,.2)' : 'rgba(220,38,38,.2)';
+    banner.style.color = win ? '#6ee7b7' : '#fca5a5';
+    banner.textContent = win ? '🏆 Ты победил!' : '💀 Ты проиграл';
+    drawResult();
+  }
+  
+  function drawResult() {
+    ctx.fillStyle = 'rgba(10,4,4,.85)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.font = 'bold 30px Segoe UI';
+    if (won === true) { ctx.fillStyle = '#6ee7b7'; ctx.fillText('ТЫ ВЫИГРАЛ!', W/2, H/2 - 20); }
+    else { ctx.fillStyle = '#f87171'; ctx.fillText('ТЫ ПРОИГРАЛ', W/2, H/2 - 20); }
+    ctx.fillStyle = '#fff'; ctx.font = '18px Segoe UI';
+    ctx.fillText('Твоя дистанция: ' + Math.floor(dist), W/2, H/2 + 20);
+    ctx.fillText('Дистанция врага: ' + Math.floor(enemyDist), W/2, H/2 + 50);
+  }
+  
+  function update(){
+    if (paused || won !== null) return;
+    
+    if (soloKeys.left) pX -= 5;
+    if (soloKeys.right) pX += 5;
+    pX = Math.max(0, Math.min(W - 40, pX));
+    
+    if (Math.random() < 0.03) obs.push({x: Math.floor(Math.random()*3)*(W/3)+10, y: -100, w: 60, h: 100});
+    obs.forEach(o => o.y += speed);
+    obs = obs.filter(o => o.y < H + 100);
+    
+    // Коллизии
+    const pY = H - 100, pW = 40, pH = 80;
+    for (const o of obs) {
+      if (pX < o.x + o.w && pX + pW > o.x && pY < o.y + o.h && pY + pH > o.y) {
+        dist = Math.max(0, dist - 500);
+        o.y = H + 100;
+      }
+    }
+    
+    if (!finished) {
+      dist += speed;
+      speed = Math.min(10, 4 + dist / 2000);
+    }
+    
+    if (dist >= TARGET_DIST && !finished) {
+      finished = true;
+      finishTime = Date.now();
+      checkWin(); // Проверяем победу сразу
+    }
+    
+    // Синхронизация раз в ~200мс
+    syncTimer++;
+    if (syncTimer > 10) {
+      syncTimer = 0;
+      const myData = { dist: Math.floor(dist), finished, finishTime };
+      fb.set(fb.ref('rooms/' + code + '/' + role), myData).catch(()=>{});
+    }
+    
+    const pct = Math.min(100, (dist / TARGET_DIST) * 100);
+    document.getElementById('ro-progress-p1').style.width = pct + '%';
+    document.getElementById('ro-score-p1').textContent = Math.floor(pct) + '%';
+  }
+  
+  function draw(){
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.setLineDash([20,20]);
+    ctx.beginPath(); ctx.moveTo(W/3, 0); ctx.lineTo(W/3, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*2/3, 0); ctx.lineTo(W*2/3, H); ctx.stroke();
+    ctx.setLineDash([]);
+    
+    if (dist > TARGET_DIST - 1500) {
+      ctx.fillStyle = 'rgba(16,185,129,.5)';
+      ctx.fillRect(0, 0, W, 30);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Segoe UI'; ctx.textAlign = 'center';
+      ctx.fillText('ФИНИШ', W/2, 22);
+    }
+    
+    ctx.fillStyle = '#dc2626'; obs.forEach(o => ctx.fillRect(o.x, o.y, o.w, o.h));
+    ctx.fillStyle = '#f87171'; ctx.fillRect(pX, H - 100, 40, 80);
+    
+    // Мини-индикатор врага слева
+    ctx.fillStyle = 'rgba(156,163,175,.4)';
+    const enemyY = H - 40 - Math.min(H - 100, (enemyDist / TARGET_DIST) * (H - 100));
+    ctx.fillRect(5, enemyY, 30, 30);
+    ctx.fillStyle = '#fff'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('ВРАГ', 5, enemyY - 2);
+  }
+  
+  function loop(){
+    if (!raceGame) return;
+    update(); 
+    if (won === null) draw();
+    raf = requestAnimationFrame(loop);
+  }
+  
+  raceGame = {
+    stop(){ if (raf) cancelAnimationFrame(raf); if (upd) upd(); },
+    pause(){ paused = true; },
+    resume(){ paused = false; }
+  };
+  loop();
+}
 </script>
 </body>
 </html>
