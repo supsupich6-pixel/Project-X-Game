@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Пинг-понг - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  #pong-canvas { width: 100%; max-width: 600px; aspect-ratio: 3/2; border-radius: 18px;
+    border: 1px solid var(--stroke); box-shadow: 0 0 60px -18px rgba(220,38,38,.9);
+    display: block; margin: 0 auto; background: #0a0404; touch-action: none; }
+  .pong-score { text-align: center; font-size: 2rem; font-weight: 900; color: var(--amber);
+    margin: 12px 0; letter-spacing: 0.1em; }
+  .pong-score b { color: var(--cyan); }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🏓 Пинг-понг</h2>
+    
+    <div id="pong-lobby">
+      <div class="online-box">
+        <h3>Пинг-понг онлайн</h3>
+        <p>До 5 голов. Управляй ракеткой мышью или пальцем.</p>
+        <button class="btn" id="pong-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+        <div class="row">
+          <input type="text" id="pong-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;">
+          <button class="btn-ghost" id="pong-join">Войти</button>
+        </div>
+        <p id="pong-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+      </div>
+    </div>
+
+    <div id="pong-waiting" style="display:none">
+      <div class="online-box">
+        <h3>Комната создана</h3>
+        <div class="room-code-display" id="pong-room-code">—</div>
+        <div class="waiting-note">⏳ Ждём соперника...</div>
+        <button class="btn-ghost" id="pong-cancel" style="margin-top:16px">Отмена</button>
+      </div>
+    </div>
+
+    <div id="pong-play" style="display:none">
+      <div class="pong-score"><b id="pong-score-me">0</b> : <b id="pong-score-enemy">0</b></div>
+      <canvas id="pong-canvas" width="600" height="400"></canvas>
+      <div id="pong-result" style="display:none;text-align:center;margin-top:16px;padding:16px;border-radius:12px;background:rgba(220,38,38,.15);font-size:1.3rem;font-weight:800"></div>
+      <div style="text-align:center;margin-top:18px"><button class="btn-ghost" id="pong-leave">Выйти</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const PG_W = 600, PG_H = 400, PADDLE_H = 80, BALL_SIZE = 12, MAX_SCORE = 5;
+let pgOnline = null, pgGame = null;
+
+document.getElementById('pong-create').onclick = async () => {
+  try {
+    const fb = await initFB(); const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'pong', status: 'waiting',
+      p1Y: 200, p2Y: 200, score1: 0, score2: 0,
+      ball: { x: 300, y: 200, vx: 5, vy: 3 }, winner: null
+    });
+    enterPong(fb, code, 'p1');
+  } catch(e) { document.getElementById('pong-error').textContent = e.message; }
+};
+
+document.getElementById('pong-join').onclick = async () => {
+  const code = document.getElementById('pong-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return document.getElementById('pong-error').textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const d = snap.val();
+    if (!d || d.game !== 'pong') throw new Error('Комната не найдена');
+    if (d.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterPong(fb, code, 'p2');
+  } catch(e) { document.getElementById('pong-error').textContent = e.message; }
+};
+
+function showPgScreen(name) {
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('pong-' + s);
+    if (el) el.style.display = s === name ? '' : 'none';
+  });
+}
+
+function enterPong(fb, code, role) {
+  pgOnline = { code, role, unsubs: [] };
+  document.getElementById('pong-room-code').textContent = code;
+  showPgScreen('waiting');
+  
+  pgOnline.unsubs.push(fb.onValue(fb.ref('rooms/' + code), snap => {
+    const d = snap.val();
+    if (!d) return;
+    if (d.status === 'waiting') showPgScreen('waiting');
+    else if (d.status === 'playing' && document.getElementById('pong-play').style.display === 'none') {
+      showPgScreen('play');
+      startPongLoop(fb, code, role, d);
+    } else if (d.status === 'finished') {
+      const resEl = document.getElementById('pong-result');
+      if (resEl.style.display === 'none') {
+        resEl.style.display = 'block';
+        if (d.winner === role) { resEl.textContent = '🏆 ТЫ ПОБЕДИЛ!'; resEl.style.color = '#6ee7b7'; }
+        else { resEl.textContent = '💀 ТЫ ПРОИГРАЛ'; resEl.style.color = '#fca5a5'; }
+        if (pgGame) pgGame.stop();
+      }
+    }
+  }));
+}
+
+function startPongLoop(fb, code, role, initData) {
+  const cnv = document.getElementById('pong-canvas'), ctx = cnv.getContext('2d');
+  let ball = { ...initData.ball };
+  let p1Y = initData.p1Y, p2Y = initData.p2Y;
+  let score1 = initData.score1, score2 = initData.score2;
+  let raf = null, paused = false;
+  
+  // Слушаем обновления
+  const updSub = fb.onValue(fb.ref('rooms/' + code), snap => {
+    const d = snap.val(); if (!d) return;
+    if (role === 'p2') {
+      // Гость читает всё
+      ball = d.ball; p1Y = d.p1Y; p2Y = d.p2Y; score1 = d.score1; score2 = d.score2;
+    } else {
+      // Хост читает только p2Y
+      p2Y = d.p2Y;
+    }
+    updateScoreUI();
+  });
+  
+  function updateScoreUI() {
+    const myScore = role === 'p1' ? score1 : score2;
+    const enemyScore = role === 'p1' ? score2 : score1;
+    document.getElementById('pong-score-me').textContent = myScore;
+    document.getElementById('pong-score-enemy').textContent = enemyScore;
+  }
+  
+  // Управление
+  cnv.onmousemove = e => {
+    const r = cnv.getBoundingClientRect();
+    const y = (e.clientY - r.top) * (PG_H / r.height);
+    const clamped = Math.max(PADDLE_H / 2, Math.min(PG_H - PADDLE_H / 2, y));
+    if (role === 'p1') p1Y = clamped;
+    else { p2Y = clamped; fb.set(fb.ref('rooms/' + code + '/p2Y'), p2Y).catch(()=>{}); }
+  };
+  cnv.ontouchmove = e => {
+    e.preventDefault();
+    const r = cnv.getBoundingClientRect();
+    const t = e.touches[0];
+    const y = (t.clientY - r.top) * (PG_H / r.height);
+    const clamped = Math.max(PADDLE_H / 2, Math.min(PG_H - PADDLE_H / 2, y));
+    if (role === 'p1') p1Y = clamped;
+    else { p2Y = clamped; fb.set(fb.ref('rooms/' + code + '/p2Y'), p2Y).catch(()=>{}); }
+  };
+  
+  // Хост симулирует мяч
+  let lastTime = performance.now(), lastPublish = 0;
+  
+  function updateHost(dt) {
+    ball.x += ball.vx * dt * 60;
+    ball.y += ball.vy * dt * 60;
+    if (ball.y < BALL_SIZE) { ball.y = BALL_SIZE; ball.vy *= -1; }
+    if (ball.y > PG_H - BALL_SIZE) { ball.y = PG_H - BALL_SIZE; ball.vy *= -1; }
+    // Ракетка p1 (слева)
+    if (ball.x < 40 && ball.vx < 0 && Math.abs(ball.y - p1Y) < PADDLE_H / 2 + BALL_SIZE) {
+      ball.vx = Math.abs(ball.vx); ball.vy += (ball.y - p1Y) / 100;
+    }
+    // Ракетка p2 (справа)
+    if (ball.x > PG_W - 40 && ball.vx > 0 && Math.abs(ball.y - p2Y) < PADDLE_H / 2 + BALL_SIZE) {
+      ball.vx = -Math.abs(ball.vx); ball.vy += (ball.y - p2Y) / 100;
+    }
+    // Голы
+    if (ball.x < 0) { score2++; resetBall(); }
+    if (ball.x > PG_W) { score1++; resetBall(); }
+    // Победа
+    if (score1 >= MAX_SCORE || score2 >= MAX_SCORE) {
+      fb.set(fb.ref('rooms/' + code + '/status'), 'finished').catch(()=>{});
+      fb.set(fb.ref('rooms/' + code + '/winner'), score1 >= MAX_SCORE ? 'p1' : 'p2').catch(()=>{});
+    }
+    
+    // Публикация
+    const now = performance.now();
+    if (now - lastPublish > 30) {
+      lastPublish = now;
+      fb.set(fb.ref('rooms/' + code), {
+        ...(role === 'p1' ? { p1Y } : {}),
+        p2Y, ball, score1, score2, status: 'playing',
+        game: 'pong', winner: null
+      }).catch(()=>{});
+    }
+  }
+  
+  function resetBall() {
+    ball.x = 300; ball.y = 200;
+    ball.vx = 5 * (Math.random() > 0.5 ? 1 : -1);
+    ball.vy = 3 * (Math.random() > 0.5 ? 1 : -1);
+  }
+  
+  function draw() {
+    ctx.fillStyle = '#0a0404'; ctx.fillRect(0, 0, PG_W, PG_H);
+    // Центральная линия
+    ctx.strokeStyle = 'rgba(220,38,38,.3)'; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+    ctx.beginPath(); ctx.moveTo(PG_W / 2, 0); ctx.lineTo(PG_W / 2, PG_H); ctx.stroke();
+    ctx.setLineDash([]);
+    // Ракетки
+    ctx.fillStyle = '#6ee7b7';
+    ctx.shadowBlur = 15; ctx.shadowColor = '#6ee7b7';
+    ctx.fillRect(20, p1Y - PADDLE_H / 2, 10, PADDLE_H);
+    ctx.fillStyle = '#f87171';
+    ctx.shadowColor = '#f87171';
+    ctx.fillRect(PG_W - 30, p2Y - PADDLE_H / 2, 10, PADDLE_H);
+    ctx.shadowBlur = 0;
+    // Мяч
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_SIZE, 0, Math.PI * 2);
+    ctx.fillStyle = '#fbbf24'; ctx.shadowBlur = 20; ctx.shadowColor = '#fbbf24';
+    ctx.fill(); ctx.shadowBlur = 0;
+    
+    updateScoreUI();
+  }
+  
+  function loop() {
+    if (!pgGame) return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (role === 'p1' && !paused) updateHost(dt);
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  loop();
+  
+  pgGame = {
+    stop() {
+      if (raf) cancelAnimationFrame(raf);
+      if (updSub) updSub();
+      cnv.onmousemove = null; cnv.ontouchmove = null;
+    },
+    pause() { paused = true; },
+    resume() { paused = false; }
+  };
+}
+
+document.getElementById('pong-cancel').onclick = () => leavePong();
+document.getElementById('pong-leave').onclick = () => leavePong();
+
+async function leavePong() {
+  if (pgOnline) {
+    try { if (FB) await FB.set(FB.ref('rooms/' + pgOnline.code + '/status'), 'finished'); } catch(e){}
+    pgOnline.unsubs.forEach(u => { try { u(); } catch(e){} });
+    pgOnline = null;
+  }
+  if (pgGame) { pgGame.stop(); pgGame = null; }
+  showPgScreen('lobby');
+  document.getElementById('pong-code-input').value = '';
+  document.getElementById('pong-error').textContent = '';
+  document.getElementById('pong-result').style.display = 'none';
+}
+</script>
+</body>
+</html>
