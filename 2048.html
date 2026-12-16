@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>2048 - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  .g2048-wrap { max-width: 420px; margin: 0 auto; position: relative; }
+  .g2048-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px;
+    background: rgba(10,4,4,.7); border-radius: 16px; border: 1px solid var(--stroke);
+    position: relative; aspect-ratio: 1; user-select: none; touch-action: none; }
+  .tile { display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: clamp(1.4rem, 6vw, 2.2rem); border-radius: 10px;
+    transition: background .15s, color .15s; aspect-ratio: 1; }
+  .tile-0    { background: rgba(220,38,38,.06); }
+  .tile-2    { background: #3a1a1a; color: #fca5a5; }
+  .tile-4    { background: #4a1f1f; color: #fca5a5; }
+  .tile-8    { background: #5a2424; color: #fff; }
+  .tile-16   { background: #6b2c2c; color: #fff; }
+  .tile-32   { background: #7f1d1d; color: #fff; }
+  .tile-64   { background: #991b1b; color: #fff; }
+  .tile-128  { background: #b91c1c; color: #fff; box-shadow: 0 0 20px rgba(220,38,38,.6); }
+  .tile-256  { background: #dc2626; color: #fff; box-shadow: 0 0 24px rgba(220,38,38,.7); }
+  .tile-512  { background: #ef4444; color: #fff; box-shadow: 0 0 28px rgba(239,68,68,.8); }
+  .tile-1024 { background: #f87171; color: #fff; box-shadow: 0 0 32px rgba(248,113,113,.9); }
+  .tile-2048 { background: linear-gradient(135deg,#fbbf24,#f59e0b); color: #1a0505; box-shadow: 0 0 40px rgba(251,191,36,.9); }
+  .tile-4096 { background: linear-gradient(135deg,#fbbf24,#f97316); color: #1a0505; box-shadow: 0 0 44px rgba(251,191,36,1); }
+  .tile-new { animation: popIn .25s cubic-bezier(.2,1.5,.5,1); }
+  .tile-merge { animation: mergePop .3s cubic-bezier(.2,1.5,.5,1); }
+  @keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes mergePop { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .g2048-hud { display: flex; gap: 10px; margin-bottom: 16px; justify-content: center; }
+  .g2048-box { background: rgba(220,38,38,.08); border: 1px solid var(--stroke); border-radius: 12px;
+    padding: 10px 20px; text-align: center; min-width: 100px; }
+  .g2048-box .lbl { font-size: .7rem; letter-spacing: .15em; color: #a08a8a; text-transform: uppercase; }
+  .g2048-box .val { font-size: 1.4rem; font-weight: 800; color: var(--cyan); }
+  .g2048-over { position: absolute; inset: 0; background: rgba(5,2,4,.9); border-radius: 16px;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    z-index: 5; animation: fadeIn .3s; }
+  .g2048-over.active { display: flex; }
+  .g2048-over h3 { font-size: 2rem; }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🔢 2048</h2>
+    <p class="hint">Свайпай или жми стрелки. Собери плитку 2048!</p>
+    <div class="g2048-hud">
+      <div class="g2048-box"><div class="lbl">Счёт</div><div class="val" id="g2048-score">0</div></div>
+      <div class="g2048-box"><div class="lbl">Рекорд</div><div class="val" id="g2048-best">0</div></div>
+    </div>
+    <div class="g2048-wrap">
+      <div class="g2048-grid" id="g2048-grid"></div>
+      <div class="g2048-over" id="g2048-over">
+        <h3 id="g2048-over-title">Игра окончена</h3>
+        <div class="stats" style="font-size:1.1rem">Счёт: <b id="g2048-over-score">0</b></div>
+        <button class="btn" id="g2048-restart">Заново</button>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:20px">
+      <button class="btn" id="g2048-restart2">Новая игра</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const SIZE = 4;
+let grid, score = 0, best = parseInt(storage.get('px2048Best'), 10) || 0, over = false, won = false;
+const gridEl = document.getElementById('g2048-grid');
+const scoreEl = document.getElementById('g2048-score');
+const bestEl = document.getElementById('g2048-best');
+const overEl = document.getElementById('g2048-over');
+const overTitle = document.getElementById('g2048-over-title');
+const overScore = document.getElementById('g2048-over-score');
+bestEl.textContent = best;
+
+function init() {
+  grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+  score = 0; over = false; won = false;
+  overEl.classList.remove('active');
+  spawn(); spawn();
+  render();
+}
+
+function spawn() {
+  const empty = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (grid[r][c] === 0) empty.push([r, c]);
+  if (!empty.length) return;
+  const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+  grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+  return { r, c };
+}
+
+function render(newPos) {
+  gridEl.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const v = grid[r][c];
+      const tile = document.createElement('div');
+      tile.className = 'tile tile-' + (v > 4096 ? 4096 : v);
+      tile.textContent = v > 0 ? v : '';
+      if (newPos && newPos.r === r && newPos.c === c) tile.classList.add('tile-new');
+      gridEl.appendChild(tile);
+    }
+  }
+  scoreEl.textContent = score;
+  if (score > best) { best = score; storage.set('px2048Best', best); bestEl.textContent = best; }
+}
+
+function slide(row) {
+  let arr = row.filter(v => v !== 0);
+  for (let i = 0; i < arr.length - 1; i++) {
+    if (arr[i] === arr[i + 1]) {
+      arr[i] *= 2;
+      score += arr[i];
+      if (arr[i] === 2048 && !won) won = true;
+      arr.splice(i + 1, 1);
+    }
+  }
+  while (arr.length < SIZE) arr.push(0);
+  return arr;
+}
+
+function move(dir) {
+  if (over) return false;
+  const before = JSON.stringify(grid);
+  if (dir === 'left') {
+    for (let r = 0; r < SIZE; r++) grid[r] = slide(grid[r]);
+  } else if (dir === 'right') {
+    for (let r = 0; r < SIZE; r++) { grid[r] = slide(grid[r].slice().reverse()).reverse(); }
+  } else if (dir === 'up') {
+    for (let c = 0; c < SIZE; c++) {
+      const col = [grid[0][c], grid[1][c], grid[2][c], grid[3][c]];
+      const moved = slide(col);
+      for (let r = 0; r < SIZE; r++) grid[r][c] = moved[r];
+    }
+  } else if (dir === 'down') {
+    for (let c = 0; c < SIZE; c++) {
+      const col = [grid[3][c], grid[2][c], grid[1][c], grid[0][c]];
+      const moved = slide(col);
+      for (let r = 0; r < SIZE; r++) grid[3 - r][c] = moved[r];
+    }
+  }
+  if (JSON.stringify(grid) === before) return false;
+  const newPos = spawn();
+  render(newPos);
+  checkOver();
+  return true;
+}
+
+function checkOver() {
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (grid[r][c] === 0) return;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (c < SIZE - 1 && grid[r][c] === grid[r][c + 1]) return;
+    if (r < SIZE - 1 && grid[r][c] === grid[r + 1][c]) return;
+  }
+  over = true;
+  overTitle.textContent = won ? '🎉 Победа!' : 'Игра окончена';
+  overScore.textContent = score;
+  overEl.classList.add('active');
+}
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft','arrowright','arrowup','arrowdown','a','d','w','s'].includes(k)) {
+    e.preventDefault();
+    if (k === 'arrowleft' || k === 'a') move('left');
+    if (k === 'arrowright' || k === 'd') move('right');
+    if (k === 'arrowup' || k === 'w') move('up');
+    if (k === 'arrowdown' || k === 's') move('down');
+  }
+});
+
+let tsX = 0, tsY = 0;
+gridEl.addEventListener('touchstart', e => { tsX = e.touches[0].clientX; tsY = e.touches[0].clientY; }, { passive: true });
+gridEl.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tsX;
+  const dy = e.changedTouches[0].clientY - tsY;
+  if (Math.abs(dx) < 30 && Math.abs(dy) < 30) return;
+  if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+  else move(dy > 0 ? 'down' : 'up');
+}, { passive: true });
+
+document.getElementById('g2048-restart').onclick = init;
+document.getElementById('g2048-restart2').onclick = init;
+init();
+</script>
+</body>
+</html>
