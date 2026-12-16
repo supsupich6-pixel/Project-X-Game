@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project X Game</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* === Стили для меню (не в style.css) === */
+  .menu-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    max-width: 560px; margin: 0 auto 24px;
+  }
+  .stat-box {
+    background: var(--glass); border: 1px solid var(--stroke); border-radius: 16px;
+    padding: 16px 12px; text-align: center;
+    transition: transform .3s, border-color .3s, box-shadow .3s;
+  }
+  .stat-box:hover {
+    transform: translateY(-4px);
+    border-color: rgba(220,38,38,.5);
+    box-shadow: 0 20px 40px -20px rgba(220,38,38,.6);
+  }
+  .stat-box .num {
+    font-size: 1.8rem; font-weight: 900; color: var(--cyan);
+    line-height: 1;
+  }
+  .stat-box .lbl {
+    font-size: .7rem; letter-spacing: .15em; text-transform: uppercase;
+    color: #a08a8a; margin-top: 6px;
+  }
+  
+  .menu-controls {
+    display: flex; gap: 10px; justify-content: center;
+    flex-wrap: wrap; margin: 20px 0 24px;
+  }
+  .filter-btn {
+    padding: 10px 20px; border-radius: 100px;
+    border: 1px solid var(--stroke); background: rgba(220,38,38,.05);
+    color: #e8c5c5; cursor: pointer; font-family: inherit;
+    font-size: .9rem; font-weight: 700; transition: .25s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .filter-btn:hover { background: rgba(220,38,38,.15); }
+  .filter-btn.active {
+    background: linear-gradient(135deg, #991b1b, #dc2626);
+    color: #fff; border-color: transparent;
+    box-shadow: 0 8px 24px -10px rgba(220,38,38,.9);
+  }
+  .filter-btn .cnt {
+    background: rgba(0,0,0,.25); border-radius: 100px;
+    padding: 1px 8px; font-size: .72rem; font-weight: 800;
+  }
+  .random-btn {
+    padding: 10px 20px; border-radius: 100px;
+    border: none; background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #1a0505; cursor: pointer; font-family: inherit;
+    font-size: .9rem; font-weight: 800; transition: .25s;
+    box-shadow: 0 8px 24px -10px rgba(251,191,36,.9);
+  }
+  .random-btn:hover { transform: translateY(-2px) scale(1.05); filter: brightness(1.1); }
+  .random-btn:active { transform: translateY(0) scale(.98); }
+  
+  .card-hidden { display: none !important; }
+  .card-shake { animation: shake .5s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px) rotate(-2deg); }
+    75% { transform: translateX(8px) rotate(2deg); }
+  }
+  
+  .cat-badge {
+    position: absolute; top: 18px; left: 18px;
+    font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 100px;
+    font-weight: 700;
+  }
+  .cat-badge.offline {
+    background: rgba(16,185,129,.15);
+    border: 1px solid rgba(16,185,129,.4);
+    color: #6ee7b7;
+  }
+  .cat-badge.online {
+    background: rgba(220,38,38,.18);
+    border: 1px solid rgba(220,38,38,.5);
+    color: #fca5a5;
+  }
+  
+  .empty-msg {
+    text-align: center; color: #8a6a6a; padding: 40px 20px;
+    font-size: 1rem; display: none;
+  }
+  .empty-msg.show { display: block; }
+  
+  @media (max-width: 480px) {
+    .menu-stats { gap: 8px; }
+    .stat-box .num { font-size: 1.4rem; }
+    .stat-box { padding: 12px 8px; }
+    .filter-btn { padding: 8px 14px; font-size: .8rem; }
+    .random-btn { padding: 8px 16px; font-size: .8rem; }
+    .cat-badge { top: 14px; left: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ЗАСТАВКА -->
+<div id="splash">
+  <div class="splash-logo">Project X</div>
+  <div class="splash-bar"></div>
+</div>
+
+<canvas id="bg"></canvas>
+<div class="glow g1"></div>
+<div class="glow g2"></div>
+<div class="glow g3"></div>
+
+<button class="settings-btn" id="settings-open" title="Настройки">⚙️</button>
+
+<!-- НАСТРОЙКИ -->
+<div class="settings-overlay" id="settings-overlay">
+  <div class="settings-modal">
+    <button class="settings-close" id="settings-close">✕</button>
+    <h2>⚙️ Настройки</h2>
+    <div class="settings-tabs">
+      <button class="settings-tab active" data-stab="graphics">🎨 Графика</button>
+      <button class="settings-tab" data-stab="controls">📱 Управление</button>
+    </div>
+    <div class="settings-pane active" id="pane-graphics">
+      <div class="settings-group">
+        <div class="settings-group-title">Качество</div>
+        <div class="settings-quality">
+          <button class="q-btn" data-q="low">Низкое<span class="q-sub">экономия</span></button>
+          <button class="q-btn" data-q="medium">Среднее<span class="q-sub">баланс</span></button>
+          <button class="q-btn" data-q="high">Высокое<span class="q-sub">красиво</span></button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Эффекты</div>
+        <div class="settings-row">
+          <label>Частицы фона<span class="desc">Сколько светящихся точек плавает на фоне</span></label>
+          <input type="range" id="set-particles" min="10" max="100" step="5">
+          <span class="range-val" id="set-particles-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Свечение<span class="desc">Glow-эффекты и свечение фона</span></label>
+          <div class="toggle" id="set-glow"></div>
+        </div>
+        <div class="settings-row">
+          <label>Анимации<span class="desc">Плавные переходы и появления</span></label>
+          <div class="toggle" id="set-anim"></div>
+        </div>
+        <div class="settings-row">
+          <label>Кровь<span class="desc">Частицы крови в зомби-игре</span></label>
+          <div class="toggle" id="set-blood"></div>
+        </div>
+        <div class="settings-row">
+          <label>Тряска экрана<span class="desc">При укусе в зомби-игре</span></label>
+          <div class="toggle" id="set-shake"></div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="pane-controls">
+      <div class="settings-group">
+        <div class="settings-group-title">Тач-управление</div>
+        <div class="settings-row">
+          <label>Режим<span class="desc">Когда показывать экранные кнопки</span></label>
+          <select id="set-touch">
+            <option value="auto">Авто</option>
+            <option value="always">Всегда</option>
+            <option value="off">Выкл</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>Размер джойстика<span class="desc">Диаметр в пикселях</span></label>
+          <input type="range" id="set-joysize" min="80" max="160" step="10">
+          <span class="range-val" id="set-joysize-val">120</span>
+        </div>
+        <div class="settings-row">
+          <label>Прозрачность<span class="desc">Насколько виден джойстик</span></label>
+          <input type="range" id="set-joyopacity" min="30" max="100" step="5">
+          <span class="range-val" id="set-joyopacity-val">70</span>
+        </div>
+        <div class="settings-row">
+          <label>Сторона джойстика<span class="desc">Кнопка огня уходит на другую сторону</span></label>
+          <select id="set-joyside">
+            <option value="left">Слева</option>
+            <option value="right">Справа</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-group-title">Змейка</div>
+        <div class="settings-row">
+          <label>Способ управления<span class="desc">Свайпы по полю или экранный D-pad</span></label>
+          <select id="set-snakeinput">
+            <option value="swipe">Свайпы</option>
+            <option value="dpad">D-pad</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="badge">✦ MINI-GAMES HUB ✦</div>
+    <h1>Project X Game</h1>
+    <p>17 игр в одном месте. Онлайн и офлайн. Погнали!</p>
+  </header>
+
+  <!-- СТАТИСТИКА -->
+  <div class="menu-stats">
+    <div class="stat-box">
+      <div class="num">17</div>
+      <div class="lbl">Всего игр</div>
+    </div>
+    <div class="stat-box">
+      <div class="num" style="color:#fca5a5">9</div>
+      <div class="lbl">Онлайн</div>
+    </div>
+    <div class="stat-box">
+      <div class="num" style="color:#6ee7b7">8</div>
+      <div class="lbl">Офлайн</div>
+    </div>
+  </div>
+
+  <!-- ФИЛЬТРЫ -->
+  <div class="menu-controls">
+    <button class="filter-btn active" data-filter="all">
+      🎮 Все <span class="cnt">17</span>
+    </button>
+    <button class="filter-btn" data-filter="online">
+      🌐 Онлайн <span class="cnt">9</span>
+    </button>
+    <button class="filter-btn" data-filter="offline">
+      💾 Офлайн <span class="cnt">8</span>
+    </button>
+    <button class="random-btn" id="random-game">
+      🎲 Случайная
+    </button>
+  </div>
+
+  <!-- СЕТКА ИГР -->
+  <div class="cards" id="cards">
+
+    <!-- ОФЛАЙН -->
+    <a href="reaction.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">⚡</span>
+      <h3>Реакция</h3>
+      <p>Жми как только станет зелёным. Миллисекунды решают!</p>
+    </a>
+
+    <a href="memory.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🧠</span>
+      <h3>Память</h3>
+      <p>Найди все пары карточек. Меньше ходов — больше славы.</p>
+    </a>
+
+    <a href="aim.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🎯</span>
+      <h3>Точность</h3>
+      <p>Мишени двигаются и ускоряются. Сложнее с каждым попаданием!</p>
+    </a>
+
+    <a href="snake.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🐍</span>
+      <h3>Змейка</h3>
+      <p>Классика в неоновом стиле. Собирай еду, не врезайся в себя.</p>
+    </a>
+
+    <a href="zombie.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🧟</span>
+      <h3>Зомби-апокалипсис</h3>
+      <p>Top-down выживание. Пробейся через 5 волн раненых кругов!</p>
+    </a>
+
+    <a href="2048.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🔢</span>
+      <h3>2048</h3>
+      <p>Классическая головоломка. Собери плитку 2048!</p>
+    </a>
+
+    <a href="runner.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🏃</span>
+      <h3>Раннер</h3>
+      <p>Беги, прыгай через препятствия. Скорость растёт!</p>
+    </a>
+
+    <a href="flappy.html" class="card" data-cat="offline">
+      <span class="cat-badge offline">Офлайн</span>
+      <span class="ico">🐦</span>
+      <h3>Флэппи</h3>
+      <p>Классический Flappy Bird. Пролетай между трубами!</p>
+    </a>
+
+    <!-- ОНЛАЙН -->
+    <a href="guess.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🎲</span>
+      <h3>Угадай число</h3>
+      <p>Соло или с другом: один загадывает — другой угадывает.</p>
+    </a>
+
+    <a href="mafia.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🕵️</span>
+      <h3>Мафия</h3>
+      <p>Соло с ботами или с реальными людьми (4–8 игроков).</p>
+    </a>
+
+    <a href="roulette.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🔫</span>
+      <h3>Русская рулетка</h3>
+      <p>Один патрон, шесть камор. Соло или с другом.</p>
+    </a>
+
+    <a href="xo.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">❌⭕</span>
+      <h3>Neon X-O</h3>
+      <p>Крестики-нолики с другом по коду комнаты.</p>
+    </a>
+
+    <a href="racing.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🏎️</span>
+      <h3>Гонки</h3>
+      <p>Кто доедет до финиша первым? Соло или онлайн-заезд.</p>
+    </a>
+
+    <a href="battleship.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🚢</span>
+      <h3>Морской бой</h3>
+      <p>Потопи флот врага первым. Классика на двоих!</p>
+    </a>
+
+    <a href="tanks.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🟠</span>
+      <h3>Танчики</h3>
+      <p>Танковые бои на двоих. Кто кого перестреляет?</p>
+    </a>
+
+    <a href="pong.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">🏓</span>
+      <h3>Пинг-понг</h3>
+      <p>Классическая аркада до 5 голов. Управляй мышью!</p>
+    </a>
+
+    <a href="hangman.html" class="card" data-cat="online">
+      <span class="online-tag">ОНЛАЙН</span>
+      <span class="ico">⛵</span>
+      <h3>Виселица</h3>
+      <p>Один загадывает слово, другой угадывает буквы. 6 жизней!</p>
+    </a>
+
+  </div>
+
+  <div class="empty-msg" id="empty-msg">
+    🤷 В этой категории пока нет игр...
+  </div>
+
+  <footer style="text-align:center;color:#6a4a4a;font-size:.82rem;margin-top:50px">
+    Project X Game ⚡ Сделано с неоном и любовью
+  </footer>
+</div>
+
+<script src="common.js"></script>
+<script>
+// === ФИЛЬТРАЦИЯ ИГР ===
+const filterBtns = document.querySelectorAll('.filter-btn');
+const cards = document.querySelectorAll('#cards .card');
+const emptyMsg = document.getElementById('empty-msg');
+
+filterBtns.forEach(btn => {
+  btn.onclick = () => {
+    filterBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filter = btn.dataset.filter;
+    let visibleCount = 0;
+    
+    cards.forEach(card => {
+      const cat = card.dataset.cat;
+      const show = filter === 'all' || cat === filter;
+      card.classList.toggle('card-hidden', !show);
+      if (show) visibleCount++;
+    });
+    
+    emptyMsg.classList.toggle('show', visibleCount === 0);
+  };
+});
+
+// === СЛУЧАЙНАЯ ИГРА ===
+document.getElementById('random-game').onclick = () => {
+  const visible = Array.from(cards).filter(c => !c.classList.contains('card-hidden'));
+  if (visible.length === 0) return;
+  const random = visible[Math.floor(Math.random() * visible.length)];
+  
+  // Подсвечиваем карточку
+  random.style.zIndex = '10';
+  random.classList.add('card-shake');
+  random.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  
+  // Переходим через 600мс
+  setTimeout(() => {
+    window.location.href = random.href;
+  }, 600);
+};
+
+// === ПАРАЛЛАКС НА КАРТОЧКАХ (мышь) ===
+cards.forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+});
+
+// === СЧЁТЧИК СЛУЧАЙНОГО ВЫБОРА — блокируем двойной клик ===
+let randomBusy = false;
+const origRandom = document.getElementById('random-game').onclick;
+document.getElementById('random-game').onclick = (e) => {
+  if (randomBusy) return;
+  randomBusy = true;
+  origRandom(e);
+  setTimeout(() => { randomBusy = false; }, 1000);
+};
+</script>
+</body>
+</html>
