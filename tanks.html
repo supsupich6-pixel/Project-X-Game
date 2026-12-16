@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Танчики - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  #tanks-canvas { width: 100%; max-width: 600px; aspect-ratio: 3/2; border-radius: 18px;
+    border: 1px solid var(--stroke); box-shadow: 0 0 60px -18px rgba(220,38,38,.9);
+    display: block; margin: 0 auto; background: #0a0404; touch-action: none; }
+  .tanks-hud { display: flex; justify-content: space-between; max-width: 600px;
+    margin: 0 auto 12px; padding: 12px 16px; background: rgba(220,38,38,.07);
+    border: 1px solid var(--stroke); border-radius: 12px; font-size: .9rem; }
+  .tanks-hud b { color: var(--cyan); font-size: 1.2rem; }
+  .tanks-hud .me { color: #6ee7b7; }
+  .tanks-hud .enemy { color: #f87171; }
+  .tanks-controls { display: grid; grid-template-columns: repeat(3, 55px); gap: 6px;
+    justify-content: center; margin-top: 16px; }
+  .tc-btn { width: 55px; height: 55px; background: rgba(220,38,38,.15);
+    border: 1px solid rgba(220,38,38,.4); border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fca5a5; font-size: 1.4rem; user-select: none; touch-action: none;
+    cursor: pointer; transition: .1s; }
+  .tc-btn:active { background: rgba(220,38,38,.4); transform: scale(.95); }
+  .tc-btn.shoot { grid-column: 1 / 4; width: auto; height: 50px;
+    background: linear-gradient(135deg, #991b1b, #dc2626); color: #fff; font-size: .9rem; }
+  @media(min-width: 768px) { .tanks-controls { display: none; } }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🟠 Танчики</h2>
+    
+    <div id="tanks-lobby">
+      <div class="online-box">
+        <h3>Танковые бои онлайн</h3>
+        <p>Два танка. Кто уничтожит врага первым — победил!</p>
+        <button class="btn" id="tanks-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+        <div class="row">
+          <input type="text" id="tanks-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;">
+          <button class="btn-ghost" id="tanks-join">Войти</button>
+        </div>
+        <p id="tanks-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+      </div>
+    </div>
+
+    <div id="tanks-waiting" style="display:none">
+      <div class="online-box">
+        <h3>Комната создана</h3>
+        <div class="room-code-display" id="tanks-room-code">—</div>
+        <div class="waiting-note">⏳ Ждём соперника...</div>
+        <button class="btn-ghost" id="tanks-cancel" style="margin-top:16px">Отмена</button>
+      </div>
+    </div>
+
+    <div id="tanks-play" style="display:none">
+      <div class="tanks-hud">
+        <div class="me">🟢 Ты: <b id="tanks-hp-me">100</b></div>
+        <div class="enemy">🔴 Враг: <b id="tanks-hp-enemy">100</b></div>
+      </div>
+      <canvas id="tanks-canvas" width="600" height="400"></canvas>
+      <div class="tanks-controls">
+        <div></div>
+        <div class="tc-btn" data-k="w">↑</div>
+        <div></div>
+        <div class="tc-btn" data-k="a">←</div>
+        <div class="tc-btn" data-k="s">↓</div>
+        <div class="tc-btn" data-k="d">→</div>
+        <div class="tc-btn shoot" data-k="shoot">🔥 СТРЕЛЯТЬ</div>
+      </div>
+      <div id="tanks-result" style="display:none;text-align:center;margin-top:16px;padding:16px;border-radius:12px;background:rgba(220,38,38,.15);font-size:1.3rem;font-weight:800"></div>
+      <div style="text-align:center;margin-top:18px"><button class="btn-ghost" id="tanks-leave">Выйти</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const TK_W = 600, TK_H = 400;
+let tkOnline = null, tkGame = null;
+let myTank, enemyTank, myBullets = [], enemyBullets = [], keys = {}, lastShot = 0;
+
+document.getElementById('tanks-create').onclick = async () => {
+  try {
+    const fb = await initFB(); const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'tanks', status: 'waiting',
+      p1: { pos: { x: 100, y: 200, angle: 0 }, hp: 100 },
+      p2: null, winner: null
+    });
+    enterTanks(fb, code, 'p1');
+  } catch(e) { document.getElementById('tanks-error').textContent = e.message; }
+};
+
+document.getElementById('tanks-join').onclick = async () => {
+  const code = document.getElementById('tanks-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return document.getElementById('tanks-error').textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const d = snap.val();
+    if (!d || d.game !== 'tanks') throw new Error('Комната не найдена');
+    if (d.p2) throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/p2'), { pos: { x: 500, y: 200, angle: 180 }, hp: 100 });
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterTanks(fb, code, 'p2');
+  } catch(e) { document.getElementById('tanks-error').textContent = e.message; }
+};
+
+function showTkScreen(name) {
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('tanks-' + s);
+    if (el) el.style.display = s === name ? '' : 'none';
+  });
+}
+
+function enterTanks(fb, code, role) {
+  tkOnline = { code, role, name: role === 'p1' ? 'Хост' : 'Гость', unsubs: [] };
+  document.getElementById('tanks-room-code').textContent = code;
+  showTkScreen('waiting');
+  const enemyRole = role === 'p1' ? 'p2' : 'p1';
+  
+  // Слушаем врага
+  tkOnline.unsubs.push(fb.onValue(fb.ref('rooms/' + code + '/' + enemyRole), snap => {
+    const d = snap.val();
+    if (d && enemyTank) {
+      enemyTank.x = d.pos.x; enemyTank.y = d.pos.y; enemyTank.angle = d.pos.angle;
+      enemyTank.hp = d.hp;
+      document.getElementById('tanks-hp-enemy').textContent = Math.round(d.hp);
+    }
+  }));
+  
+  // Слушаем свои HP
+  tkOnline.unsubs.push(fb.onValue(fb.ref('rooms/' + code + '/' + role + '/hp'), snap => {
+    const hp = snap.val() ?? 100;
+    if (myTank) myTank.hp = hp;
+    document.getElementById('tanks-hp-me').textContent = Math.round(hp);
+  }));
+  
+  // Слушаем пули
+  tkOnline.unsubs.push(fb.onValue(fb.ref('rooms/' + code + '/bullets'), snap => {
+    const b = snap.val() || {};
+    enemyBullets = Object.values(b).filter(x => x.owner !== role);
+  }));
+  
+  // Слушаем статус
+  tkOnline.unsubs.push(fb.onValue(fb.ref('rooms/' + code), snap => {
+    const d = snap.val();
+    if (!d) return;
+    if (d.status === 'waiting') showTkScreen('waiting');
+    else if (d.status === 'playing') {
+      if (document.getElementById('tanks-play').style.display === 'none') {
+        showTkScreen('play');
+        startTkLoop(fb, code, role);
+      }
+    } else if (d.status === 'finished') {
+      const resEl = document.getElementById('tanks-result');
+      if (resEl.style.display === 'none') {
+        resEl.style.display = 'block';
+        if (d.winner === role) { resEl.textContent = '🏆 ТЫ ПОБЕДИЛ!'; resEl.style.color = '#6ee7b7'; }
+        else { resEl.textContent = '💀 ТЫ ПРОИГРАЛ'; resEl.style.color = '#fca5a5'; }
+        if (tkGame) tkGame.stop();
+      }
+    }
+  }));
+}
+
+function startTkLoop(fb, code, role) {
+  const cnv = document.getElementById('tanks-canvas'), ctx = cnv.getContext('2d');
+  const enemyRole = role === 'p1' ? 'p2' : 'p1';
+  myTank = { x: role === 'p1' ? 100 : 500, y: 200, angle: role === 'p1' ? 0 : 180, hp: 100 };
+  enemyTank = { x: role === 'p1' ? 500 : 100, y: 200, angle: role === 'p1' ? 180 : 0, hp: 100 };
+  myBullets = []; enemyBullets = []; keys = {}; lastShot = 0;
+  
+  document.onkeydown = e => {
+    const k = e.key.toLowerCase();
+    if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys[k] = true; }
+    if (e.key === ' ') { e.preventDefault(); fire(); }
+  };
+  document.onkeyup = e => { keys[e.key.toLowerCase()] = false; };
+  
+  // Тач-кнопки
+  document.querySelectorAll('.tc-btn').forEach(btn => {
+    const k = btn.dataset.k;
+    const set = v => { if (k === 'shoot') { if (v) fire(); } else keys[k] = v; };
+    btn.ontouchstart = btn.onmousedown = e => { e.preventDefault(); set(true); };
+    btn.ontouchend = btn.onmouseup = btn.onmouseleave = e => { e.preventDefault(); set(false); };
+  });
+  
+  function fire() {
+    if (Date.now() - lastShot < 400) return;
+    lastShot = Date.now();
+    const rad = myTank.angle * Math.PI / 180;
+    const bx = myTank.x + Math.cos(rad) * 22;
+    const by = myTank.y + Math.sin(rad) * 22;
+    const bullet = { x: bx, y: by, vx: Math.cos(rad) * 500, vy: Math.sin(rad) * 500, owner: role, ts: Date.now() };
+    const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    myBullets.push({ ...bullet, id });
+    fb.set(fb.ref('rooms/' + code + '/bullets/' + id), bullet).catch(()=>{});
+    setTimeout(() => fb.set(fb.ref('rooms/' + code + '/bullets/' + id), null).catch(()=>{}), 1500);
+  }
+  
+  function drawTank(x, y, angle, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.fillStyle = color;
+    ctx.shadowBlur = 15; ctx.shadowColor = color;
+    ctx.fillRect(-18, -14, 36, 28);
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(8, -3, 18, 6);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+  
+  let lastTime = performance.now(), lastPublish = 0, raf = null;
+  
+  function loop() {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    
+    // Движение
+    const speed = 180, rotSpeed = 240;
+    if (keys['a'] || keys['arrowleft']) myTank.angle -= rotSpeed * dt;
+    if (keys['d'] || keys['arrowright']) myTank.angle += rotSpeed * dt;
+    const rad = myTank.angle * Math.PI / 180;
+    if (keys['w'] || keys['arrowup']) { myTank.x += Math.cos(rad) * speed * dt; myTank.y += Math.sin(rad) * speed * dt; }
+    if (keys['s'] || keys['arrowdown']) { myTank.x -= Math.cos(rad) * speed * dt; myTank.y -= Math.sin(rad) * speed * dt; }
+    myTank.x = Math.max(20, Math.min(TK_W - 20, myTank.x));
+    myTank.y = Math.max(20, Math.min(TK_H - 20, myTank.y));
+    
+    // Публикация позиции
+    if (now - lastPublish > 50) {
+      lastPublish = now;
+      fb.set(fb.ref('rooms/' + code + '/' + role + '/pos'), { x: myTank.x, y: myTank.y, angle: myTank.angle }).catch(()=>{});
+    }
+    
+    // Проверка попаданий моих пуль во врага
+    myBullets = myBullets.filter(b => {
+      const age = (now - b.ts) / 1000;
+      if (age > 1.5) return false;
+      const bx = b.x + b.vx * age, by = b.y + b.vy * age;
+      if (bx < 0 || bx > TK_W || by < 0 || by > TK_H) return false;
+      if (Math.hypot(bx - enemyTank.x, by - enemyTank.y) < 28) {
+        fb.runTransaction(fb.ref('rooms/' + code + '/' + enemyRole + '/hp'), hp => {
+          const newHp = Math.max(0, (hp ?? 100) - 34);
+          if (newHp <= 0) {
+            fb.set(fb.ref('rooms/' + code + '/status'), 'finished').catch(()=>{});
+            fb.set(fb.ref('rooms/' + code + '/winner'), role).catch(()=>{});
+          }
+          return newHp;
+        }).catch(()=>{});
+        return false;
+      }
+      return true;
+    });
+    
+    // Рендер
+    ctx.fillStyle = '#0a0404'; ctx.fillRect(0, 0, TK_W, TK_H);
+    ctx.strokeStyle = 'rgba(220,38,38,.06)';
+    for (let x = 0; x < TK_W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, TK_H); ctx.stroke(); }
+    for (let y = 0; y < TK_H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TK_W, y); ctx.stroke(); }
+    
+    // Пули
+    enemyBullets.forEach(b => {
+      const age = (now - b.ts) / 1000;
+      if (age > 1.5) return;
+      const bx = b.x + b.vx * age, by = b.y + b.vy * age;
+      ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24'; ctx.shadowBlur = 12; ctx.shadowColor = '#fbbf24';
+      ctx.fill(); ctx.shadowBlur = 0;
+    });
+    myBullets.forEach(b => {
+      const age = (now - b.ts) / 1000;
+      const bx = b.x + b.vx * age, by = b.y + b.vy * age;
+      ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#6ee7b7'; ctx.shadowBlur = 12; ctx.shadowColor = '#6ee7b7';
+      ctx.fill(); ctx.shadowBlur = 0;
+    });
+    
+    drawTank(enemyTank.x, enemyTank.y, enemyTank.angle, '#dc2626');
+    drawTank(myTank.x, myTank.y, myTank.angle, '#f87171');
+    
+    raf = requestAnimationFrame(loop);
+  }
+  loop();
+  tkGame = { stop() { if (raf) cancelAnimationFrame(raf); document.onkeydown = null; document.onkeyup = null; } };
+}
+
+document.getElementById('tanks-cancel').onclick = () => leaveTanks();
+document.getElementById('tanks-leave').onclick = () => leaveTanks();
+
+async function leaveTanks() {
+  if (tkOnline) {
+    try { if (FB) await FB.set(FB.ref('rooms/' + tkOnline.code + '/status'), 'finished'); } catch(e){}
+    tkOnline.unsubs.forEach(u => { try { u(); } catch(e){} });
+    tkOnline = null;
+  }
+  if (tkGame) { tkGame.stop(); tkGame = null; }
+  showTkScreen('lobby');
+  document.getElementById('tanks-code-input').value = '';
+  document.getElementById('tanks-error').textContent = '';
+  document.getElementById('tanks-result').style.display = 'none';
+}
+</script>
+</body>
+</html>
