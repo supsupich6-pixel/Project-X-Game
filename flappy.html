@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Флэппи - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  #flappy-canvas { width: 100%; max-width: 420px; aspect-ratio: 2/3; border-radius: 18px;
+    border: 1px solid var(--stroke); box-shadow: 0 0 60px -18px rgba(220,38,38,.9);
+    display: block; margin: 0 auto; background: #0a0404; touch-action: none; }
+  .flappy-hud { display: flex; justify-content: space-between; max-width: 420px;
+    margin: 0 auto 12px; padding: 12px 16px; background: rgba(220,38,38,.07);
+    border: 1px solid var(--stroke); border-radius: 12px; font-size: .9rem; }
+  .flappy-hud b { color: var(--cyan); font-size: 1.2rem; }
+  .flappy-hint { text-align: center; color: #7a5a5a; font-size: .85rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🐦 Флэппи</h2>
+    <p class="hint">Пролетай между трубами. Жми, чтобы взлететь.</p>
+    <div class="flappy-hud">
+      <div>Счёт: <b id="flappy-score">0</b></div>
+      <div>Рекорд: <b id="flappy-best">0</b></div>
+    </div>
+    <canvas id="flappy-canvas" width="420" height="630"></canvas>
+    <div class="flappy-hint">Пробел / Клик / Тап — взмах крыльями</div>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn" id="flappy-restart">Заново</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const cnv = document.getElementById('flappy-canvas');
+const ctx = cnv.getContext('2d');
+const W = cnv.width, H = cnv.height;
+
+const GRAVITY = 0.45;
+const JUMP = -7.5;
+const PIPE_W = 70;
+const PIPE_GAP = 160;
+const PIPE_SPEED = 2.8;
+const GROUND_H = 80;
+
+let bird, pipes, score, best, over, started, raf = null;
+let bgScroll = 0, spawnTimer = 0;
+const scoreEl = document.getElementById('flappy-score');
+const bestEl = document.getElementById('flappy-best');
+
+best = parseInt(storage.get('pxFlappyBest'), 10) || 0;
+bestEl.textContent = best;
+
+function init() {
+  bird = { x: 100, y: H / 2, vy: 0, r: 16, wingPhase: 0 };
+  pipes = [];
+  score = 0; over = false; started = false;
+  spawnTimer = 0; bgScroll = 0;
+  scoreEl.textContent = 0;
+  if (raf) cancelAnimationFrame(raf);
+  loop();
+}
+
+function flap() {
+  if (over) return;
+  if (!started) started = true;
+  bird.vy = JUMP;
+  bird.wingPhase = 0;
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    flap();
+  }
+});
+cnv.addEventListener('mousedown', flap);
+cnv.addEventListener('touchstart', e => { e.preventDefault(); flap(); }, { passive: false });
+
+function spawnPipe() {
+  const minTop = 60;
+  const maxTop = H - GROUND_H - PIPE_GAP - 60;
+  const topH = minTop + Math.random() * (maxTop - minTop);
+  pipes.push({ x: W, topH, passed: false });
+}
+
+function update() {
+  if (over) return;
+  if (!started) {
+    bird.y = H / 2 + Math.sin(performance.now() / 300) * 10;
+    return;
+  }
+  
+  bird.vy += GRAVITY;
+  bird.y += bird.vy;
+  bird.wingPhase += 0.3;
+  
+  if (bird.y + bird.r >= H - GROUND_H) {
+    bird.y = H - GROUND_H - bird.r;
+    gameOver();
+    return;
+  }
+  if (bird.y - bird.r < 0) {
+    bird.y = bird.r;
+    bird.vy = 0;
+  }
+  
+  spawnTimer++;
+  if (spawnTimer > 80) {
+    spawnPipe();
+    spawnTimer = 0;
+  }
+  pipes.forEach(p => p.x -= PIPE_SPEED);
+  pipes = pipes.filter(p => p.x + PIPE_W > 0);
+  
+  for (const p of pipes) {
+    if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + PIPE_W) {
+      if (bird.y - bird.r < p.topH || bird.y + bird.r > p.topH + PIPE_GAP) {
+        gameOver();
+        return;
+      }
+    }
+    if (!p.passed && p.x + PIPE_W < bird.x) {
+      p.passed = true;
+      score++;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        storage.set('pxFlappyBest', best);
+        bestEl.textContent = best;
+      }
+    }
+  }
+  
+  bgScroll += PIPE_SPEED * 0.3;
+}
+
+function gameOver() {
+  over = true;
+  bird.vy = 0;
+}
+
+function draw() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H - GROUND_H);
+  skyGrad.addColorStop(0, '#1a0505');
+  skyGrad.addColorStop(1, '#3a0a0a');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+  
+  ctx.fillStyle = 'rgba(220,38,38,.4)';
+  for (let i = 0; i < 30; i++) {
+    const sx = ((i * 67 - bgScroll * 0.2) % W + W) % W;
+    const sy = (i * 43) % (H - GROUND_H);
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+  
+  ctx.fillStyle = 'rgba(127,29,29,.5)';
+  for (let i = 0; i < 8; i++) {
+    const mx = ((i * 90 - bgScroll * 0.4) % (W + 100)) - 50;
+    ctx.beginPath();
+    ctx.moveTo(mx, H - GROUND_H);
+    ctx.lineTo(mx + 45, H - GROUND_H - 60);
+    ctx.lineTo(mx + 90, H - GROUND_H);
+    ctx.fill();
+  }
+  
+  pipes.forEach(p => {
+    const topGrad = ctx.createLinearGradient(p.x, 0, p.x + PIPE_W, 0);
+    topGrad.addColorStop(0, '#7f1d1d');
+    topGrad.addColorStop(0.5, '#dc2626');
+    topGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = topGrad;
+    ctx.shadowBlur = 15; ctx.shadowColor = '#dc2626';
+    ctx.fillRect(p.x, 0, PIPE_W, p.topH);
+    ctx.fillRect(p.x - 4, p.topH - 22, PIPE_W + 8, 22);
+    ctx.shadowBlur = 0;
+    
+    const botY = p.topH + PIPE_GAP;
+    const botH = H - GROUND_H - botY;
+    ctx.fillStyle = topGrad;
+    ctx.shadowBlur = 15; ctx.shadowColor = '#dc2626';
+    ctx.fillRect(p.x, botY, PIPE_W, botH);
+    ctx.fillRect(p.x - 4, botY, PIPE_W + 8, 22);
+    ctx.shadowBlur = 0;
+    
+    ctx.fillStyle = 'rgba(255,255,255,.15)';
+    ctx.fillRect(p.x + 8, 0, 6, p.topH);
+    ctx.fillRect(p.x + 8, botY, 6, botH);
+  });
+  
+  ctx.fillStyle = '#2a0808';
+  ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
+  ctx.strokeStyle = 'rgba(220,38,38,.5)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, H - GROUND_H);
+  ctx.lineTo(W, H - GROUND_H);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(220,38,38,.2)';
+  for (let i = 0; i < 15; i++) {
+    const gx = ((i * 40 - bgScroll * 2) % (W + 40)) - 20;
+    ctx.fillRect(gx, H - GROUND_H + 15, 25, 4);
+    ctx.fillRect(gx + 15, H - GROUND_H + 35, 20, 4);
+  }
+  
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+  const tilt = Math.max(-0.5, Math.min(1.2, bird.vy * 0.08));
+  ctx.rotate(tilt);
+  
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath();
+  ctx.ellipse(0, bird.r + 8, bird.r, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#fbbf24';
+  ctx.shadowBlur = 20; ctx.shadowColor = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(0, 0, bird.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.arc(-2, 3, bird.r * 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  
+  const wingY = Math.sin(bird.wingPhase) * 6;
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.ellipse(-6, wingY, 10, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(6, -5, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(7, -5, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.moveTo(14, -2);
+  ctx.lineTo(22, 2);
+  ctx.lineTo(14, 5);
+  ctx.closePath();
+  ctx.fill();
+  
+  ctx.restore();
+  
+  if (!started && !over) {
+    ctx.fillStyle = 'rgba(10,4,4,.6)';
+    ctx.fillRect(0, H/2 - 50, W, 60);
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 22px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText('ЖМИ, ЧТОБЫ ЛЕТЕТЬ!', W/2, H/2 - 10);
+  }
+  
+  if (started && !over) {
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 4;
+    ctx.font = 'bold 60px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.strokeText(score, W/2, 100);
+    ctx.fillText(score, W/2, 100);
+  }
+  
+  if (over) {
+    ctx.fillStyle = 'rgba(10,4,4,.85)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 48px Segoe UI';
+    ctx.fillText('GAME OVER', W/2, H/2 - 60);
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = '22px Segoe UI';
+    ctx.fillText('Счёт: ' + score, W/2, H/2);
+    if (score >= best && score > 0) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 22px Segoe UI';
+      ctx.fillText('🔥 НОВЫЙ РЕКОРД!', W/2, H/2 + 40);
+    } else {
+      ctx.fillStyle = '#a08a8a';
+      ctx.font = '18px Segoe UI';
+      ctx.fillText('Рекорд: ' + best, W/2, H/2 + 40);
+    }
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = '16px Segoe UI';
+    ctx.fillText('Нажми «Заново» для рестарта', W/2, H/2 + 80);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+
+document.getElementById('flappy-restart').onclick = init;
+init();
+</script>
+</body>
+</html>
