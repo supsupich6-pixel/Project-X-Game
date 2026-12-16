@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Раннер - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  #runner-canvas { width: 100%; max-width: 720px; aspect-ratio: 3/2; border-radius: 18px;
+    border: 1px solid var(--stroke); box-shadow: 0 0 60px -18px rgba(220,38,38,.9);
+    display: block; margin: 0 auto; background: #0a0404; touch-action: none; }
+  .runner-hud { display: flex; justify-content: space-between; max-width: 720px;
+    margin: 0 auto 12px; padding: 12px 16px; background: rgba(220,38,38,.07);
+    border: 1px solid var(--stroke); border-radius: 12px; font-size: .9rem; }
+  .runner-hud b { color: var(--cyan); font-size: 1.2rem; }
+  .runner-hint { text-align: center; color: #7a5a5a; font-size: .85rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>🏃 Раннер</h2>
+    <p class="hint">Прыгай через препятствия. Скорость растёт!</p>
+    <div class="runner-hud">
+      <div>Счёт: <b id="runner-score">0</b></div>
+      <div>Рекорд: <b id="runner-best">0</b></div>
+    </div>
+    <canvas id="runner-canvas" width="720" height="480"></canvas>
+    <div class="runner-hint">Пробел / Тап / Клик — прыжок. Можно прыгать дважды (двойной прыжок).</div>
+    <div style="text-align:center;margin-top:16px"><button class="btn" id="runner-restart">Заново</button></div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const cnv = document.getElementById('runner-canvas');
+const ctx = cnv.getContext('2d');
+const W = cnv.width, H = cnv.height;
+const GROUND = H - 60;
+
+let player, obstacles, particles, coins;
+let speed, score, best = parseInt(storage.get('pxRunnerBest'), 10) || 0;
+let over, raf = null, lastSpawn, jumpCount;
+const scoreEl = document.getElementById('runner-score');
+const bestEl = document.getElementById('runner-best');
+bestEl.textContent = best;
+
+function init() {
+  player = { x: 90, y: GROUND - 40, w: 40, h: 40, vy: 0, onGround: true, jumpsLeft: 2 };
+  obstacles = []; particles = []; coins = [];
+  speed = 5; score = 0; over = false; lastSpawn = 0;
+  scoreEl.textContent = 0;
+  if (raf) cancelAnimationFrame(raf);
+  loop();
+}
+
+function jump() {
+  if (over) return;
+  if (player.jumpsLeft > 0) {
+    player.vy = -13;
+    player.jumpsLeft--;
+    player.onGround = false;
+    for (let i = 0; i < 6; i++) particles.push({
+      x: player.x + player.w/2, y: player.y + player.h,
+      vx: (Math.random()-.5)*3, vy: Math.random()*2, life: 1, color: '#fbbf24'
+    });
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+    e.preventDefault();
+    jump();
+  }
+});
+cnv.addEventListener('mousedown', jump);
+cnv.addEventListener('touchstart', e => { e.preventDefault(); jump(); }, { passive: false });
+
+function spawnObstacle() {
+  const types = [
+    { w: 30, h: 40, color: '#dc2626' },
+    { w: 30, h: 60, color: '#b91c1c' },
+    { w: 50, h: 35, color: '#991b1b' },
+    { w: 25, h: 80, color: '#ef4444' },
+  ];
+  const t = types[Math.floor(Math.random() * types.length)];
+  obstacles.push({ x: W, y: GROUND - t.h, w: t.w, h: t.h, color: t.color });
+  // Иногда монетка сверху
+  if (Math.random() < 0.4) {
+    coins.push({ x: W + 80, y: GROUND - 120 - Math.random() * 80, r: 12, taken: false });
+  }
+}
+
+function update() {
+  if (over) return;
+  // Физика игрока
+  player.vy += 0.7;
+  player.y += player.vy;
+  if (player.y + player.h >= GROUND) {
+    player.y = GROUND - player.h;
+    player.vy = 0;
+    player.onGround = true;
+    player.jumpsLeft = 2;
+  }
+  
+  // Препятствия
+  obstacles.forEach(o => o.x -= speed);
+  obstacles = obstacles.filter(o => o.x + o.w > 0);
+  
+  // Монеты
+  coins.forEach(c => c.x -= speed);
+  coins = coins.filter(c => c.x + c.r > 0 && !c.taken);
+  
+  // Спавн
+  lastSpawn++;
+  if (lastSpawn > Math.max(60, 100 - speed * 5)) {
+    spawnObstacle();
+    lastSpawn = 0;
+  }
+  
+  // Частицы
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life -= 0.02; });
+  particles = particles.filter(p => p.life > 0);
+  
+  // Столкновения с препятствиями
+  for (const o of obstacles) {
+    if (player.x < o.x + o.w && player.x + player.w > o.x &&
+        player.y < o.y + o.h && player.y + player.h > o.y) {
+      over = true;
+      if (score > best) { best = score; storage.set('pxRunnerBest', best); bestEl.textContent = best; }
+      return;
+    }
+  }
+  
+  // Монеты
+  for (const c of coins) {
+    const d = Math.hypot(player.x + player.w/2 - c.x, player.y + player.h/2 - c.y);
+    if (d < c.r + 25) {
+      c.taken = true;
+      score += 50;
+    }
+  }
+  
+  score += 1;
+  scoreEl.textContent = Math.floor(score / 10);
+  speed = Math.min(15, 5 + Math.floor(score / 500));
+}
+
+function draw() {
+  // Фон
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0a0404');
+  grad.addColorStop(1, '#1a0808');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Звёзды/частицы на фоне
+  ctx.fillStyle = 'rgba(220,38,38,.15)';
+  for (let i = 0; i < 20; i++) {
+    const x = (i * 137 - (performance.now() / 20) % W) % W;
+    ctx.fillRect(x, i * 23 % (H - 100), 2, 2);
+  }
+  
+  // Земля
+  ctx.fillStyle = '#2a0808';
+  ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.strokeStyle = 'rgba(220,38,38,.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND);
+  ctx.lineTo(W, GROUND);
+  ctx.stroke();
+  
+  // Дорожные метки
+  ctx.fillStyle = 'rgba(220,38,38,.3)';
+  for (let i = 0; i < 20; i++) {
+    const x = (i * 60 - (performance.now() / 10) % 60);
+    ctx.fillRect(x, GROUND + 20, 30, 3);
+  }
+  
+  // Частицы
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  
+  // Монеты
+  coins.forEach(c => {
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    const cg = ctx.createRadialGradient(c.x - 3, c.y - 3, 2, c.x, c.y, c.r);
+    cg.addColorStop(0, '#fef3c7');
+    cg.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = cg;
+    ctx.shadowBlur = 20; ctx.shadowColor = '#fbbf24';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+  
+  // Препятствия
+  obstacles.forEach(o => {
+    ctx.fillStyle = o.color;
+    ctx.shadowBlur = 15; ctx.shadowColor = o.color;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.shadowBlur = 0;
+    // "Шипы" сверху
+    ctx.fillStyle = '#fca5a5';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      const sx = o.x + o.w * (i + 0.5) / 3;
+      ctx.moveTo(sx - 4, o.y);
+      ctx.lineTo(sx, o.y - 8);
+      ctx.lineTo(sx + 4, o.y);
+      ctx.fill();
+    }
+  });
+  
+  // Игрок
+  const px = player.x, py = player.y, pw = player.w, ph = player.h;
+  // Тень
+  ctx.fillStyle = 'rgba(0,0,0,.5)';
+  ctx.beginPath();
+  ctx.ellipse(px + pw/2, GROUND + 3, pw/2, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Тело
+  ctx.fillStyle = '#f87171';
+  ctx.shadowBlur = 20; ctx.shadowColor = '#f87171';
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 8);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // Глаза
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(px + pw - 12, py + 14, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(px + pw - 11, py + 14, 2, 0, Math.PI * 2); ctx.fill();
+  // Рот
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px + pw - 10, py + 26, 5, 0, Math.PI); ctx.stroke();
+  
+  // Game Over
+  if (over) {
+    ctx.fillStyle = 'rgba(10,4,4,.85)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 48px Segoe UI';
+    ctx.fillText('GAME OVER', W/2, H/2 - 40);
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = '24px Segoe UI';
+    ctx.fillText('Счёт: ' + Math.floor(score / 10), W/2, H/2 + 10);
+    ctx.fillStyle = '#a08a8a';
+    ctx.font = '18px Segoe UI';
+    ctx.fillText('Нажми «Заново» для рестарта', W/2, H/2 + 50);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+
+document.getElementById('runner-restart').onclick = init;
+init();
+</script>
+</body>
+</html>
