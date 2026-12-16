@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Виселица - Project X</title><link rel="stylesheet" href="style.css">
+<style>
+  .hm-word { text-align: center; font-size: 2rem; font-weight: 900; letter-spacing: 0.3em;
+    color: var(--amber); padding: 20px; min-height: 60px; }
+  .hm-word .revealed { color: #6ee7b7; }
+  .hm-word .hidden { color: rgba(220,38,38,.4); }
+  .hm-lives { text-align: center; font-size: 1.2rem; color: #fca5a5; margin-bottom: 16px; }
+  .hm-keyboard { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+    max-width: 500px; margin: 20px auto; }
+  .hm-key { background: rgba(220,38,38,.08); border: 1px solid var(--stroke);
+    border-radius: 8px; padding: 12px 0; text-align: center; cursor: pointer;
+    font-weight: 700; color: #e8c5c5; transition: .2s; user-select: none;
+    font-family: inherit; font-size: 1rem; }
+  .hm-key:hover:not(:disabled) { background: rgba(220,38,38,.25); }
+  .hm-key.wrong { background: rgba(100,100,100,.2); color: #666; }
+  .hm-key.correct { background: rgba(16,185,129,.2); color: #6ee7b7; }
+  .hm-key:disabled { opacity: 0.4; cursor: not-allowed; }
+  .hm-svg-wrap { text-align: center; margin: 20px 0; }
+  #hangman-svg { width: 180px; height: 220px; }
+</style>
+</head>
+<body>
+<div id="splash"><div class="splash-logo">Project X</div><div class="splash-bar"></div></div>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+
+<div class="app">
+  <a href="index.html" class="back">← В меню</a>
+  <div class="panel">
+    <h2>⛵ Виселица</h2>
+    
+    <div id="hm-lobby">
+      <div class="online-box">
+        <h3>Виселица онлайн</h3>
+        <p>Один загадывает слово, другой угадывает буквы. 6 жизней.</p>
+        <button class="btn" id="hm-create" style="margin-bottom:16px">🎮 Создать комнату</button>
+        <div class="row">
+          <input type="text" id="hm-code-input" placeholder="Код (5 симв.)" maxlength="5" style="text-transform:uppercase;text-align:center;">
+          <button class="btn-ghost" id="hm-join">Войти</button>
+        </div>
+        <p id="hm-error" style="color:#fca5a5;margin-top:14px;font-size:.85rem;min-height:20px"></p>
+      </div>
+    </div>
+
+    <div id="hm-waiting" style="display:none">
+      <div class="online-box">
+        <h3>Комната создана</h3>
+        <div class="room-code-display" id="hm-room-code">—</div>
+        <div class="waiting-note">⏳ Ждём соперника...</div>
+        <button class="btn-ghost" id="hm-cancel" style="margin-top:16px">Отмена</button>
+      </div>
+    </div>
+
+    <div id="hm-play" style="display:none">
+      <div id="hm-setter" style="display:none">
+        <p class="hint">Ты загадываешь слово! Введи его (одно слово, буквы без пробелов):</p>
+        <div class="row" style="margin-bottom:20px">
+          <input type="text" id="hm-word-input" placeholder="Например: ПРИВЕТ" maxlength="20" style="text-transform:uppercase">
+          <button class="btn" id="hm-set-word">Загадать</button>
+        </div>
+      </div>
+      
+      <div id="hm-game" style="display:none">
+        <div class="hm-svg-wrap">
+          <svg id="hangman-svg" viewBox="0 0 200 250">
+            <line x1="20" y1="230" x2="100" y2="230" stroke="#fca5a5" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="230" x2="60" y2="30" stroke="#fca5a5" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="30" x2="140" y2="30" stroke="#fca5a5" stroke-width="4" stroke-linecap="round"/>
+            <line x1="140" y1="30" x2="140" y2="60" stroke="#fca5a5" stroke-width="3" stroke-linecap="round"/>
+            <circle id="hm-head" cx="140" cy="80" r="20" stroke="#f87171" stroke-width="3" fill="none" stroke-linecap="round" style="display:none"/>
+            <line id="hm-body" x1="140" y1="100" x2="140" y2="170" stroke="#f87171" stroke-width="3" stroke-linecap="round" style="display:none"/>
+            <line id="hm-armL" x1="140" y1="120" x2="110" y2="150" stroke="#f87171" stroke-width="3" stroke-linecap="round" style="display:none"/>
+            <line id="hm-armR" x1="140" y1="120" x2="170" y2="150" stroke="#f87171" stroke-width="3" stroke-linecap="round" style="display:none"/>
+            <line id="hm-legL" x1="140" y1="170" x2="110" y2="210" stroke="#f87171" stroke-width="3" stroke-linecap="round" style="display:none"/>
+            <line id="hm-legR" x1="140" y1="170" x2="170" y2="210" stroke="#f87171" stroke-width="3" stroke-linecap="round" style="display:none"/>
+          </svg>
+        </div>
+        <div class="hm-word" id="hm-word-display"></div>
+        <div class="hm-lives">❤️ Жизней: <b id="hm-lives-count">6</b> | Неверных: <span id="hm-wrong-letters">—</span></div>
+        
+        <div id="hm-guesser" style="display:none">
+          <p class="hint" style="text-align:center">Угадывай буквы:</p>
+          <div class="hm-keyboard" id="hm-keyboard"></div>
+        </div>
+        
+        <div id="hm-setter-wait" style="display:none;text-align:center;padding:20px;color:#a08a8a">
+          ⏳ Соперник угадывает... Жди.
+        </div>
+        
+        <div id="hm-result" style="display:none;text-align:center;margin-top:20px;padding:16px;border-radius:12px;font-size:1.3rem;font-weight:800"></div>
+      </div>
+
+      <div style="text-align:center;margin-top:18px"><button class="btn-ghost" id="hm-leave">Выйти</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+let hmOnline = null;
+const MAX_LIVES = 6;
+const ALPHABET = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+
+document.getElementById('hm-create').onclick = async () => {
+  try {
+    const fb = await initFB(); const code = genCode();
+    await fb.set(fb.ref('rooms/' + code), {
+      game: 'hangman', status: 'waiting',
+      hostId: 'p1', setter: 'p1', guesser: 'p2',
+      word: null, revealed: [], wrong: [], guessed: [], lives: MAX_LIVES, winner: null
+    });
+    enterHm(fb, code, 'p1');
+  } catch(e) { document.getElementById('hm-error').textContent = e.message; }
+};
+
+document.getElementById('hm-join').onclick = async () => {
+  const code = document.getElementById('hm-code-input').value.toUpperCase().trim();
+  if (code.length !== 5) return document.getElementById('hm-error').textContent = 'Код: 5 символов';
+  try {
+    const fb = await initFB();
+    const snap = await fb.get(fb.ref('rooms/' + code));
+    const d = snap.val();
+    if (!d || d.game !== 'hangman') throw new Error('Комната не найдена');
+    if (d.status !== 'waiting') throw new Error('Занята');
+    await fb.set(fb.ref('rooms/' + code + '/status'), 'playing');
+    enterHm(fb, code, 'p2');
+  } catch(e) { document.getElementById('hm-error').textContent = e.message; }
+};
+
+function showHmScreen(name) {
+  ['lobby','waiting','play'].forEach(s => {
+    const el = document.getElementById('hm-' + s);
+    if (el) el.style.display = s === name ? '' : 'none';
+  });
+}
+
+function enterHm(fb, code, role) {
+  hmOnline = { code, role, unsub: null };
+  document.getElementById('hm-room-code').textContent = code;
+  showHmScreen('waiting');
+  
+  hmOnline.unsub = fb.onValue(fb.ref('rooms/' + code), snap => {
+    const d = snap.val();
+    if (!d) return;
+    if (d.status === 'waiting') showHmScreen('waiting');
+    else if (d.status === 'playing' || d.status === 'finished') {
+      showHmScreen('play');
+      renderHm(d, role);
+    }
+  });
+}
+
+function renderHm(d, role) {
+  const isSetter = role === 'p1';
+  
+  // Если слово ещё не загадано
+  if (!d.word) {
+    if (isSetter) {
+      document.getElementById('hm-setter').style.display = '';
+      document.getElementById('hm-game').style.display = 'none';
+    } else {
+      document.getElementById('hm-setter').style.display = 'none';
+      document.getElementById('hm-game').style.display = '';
+      document.getElementById('hm-guesser').style.display = 'none';
+      document.getElementById('hm-setter-wait').style.display = 'block';
+      document.getElementById('hm-word-display').innerHTML = '⏳ Слово загадывается...';
+      document.getElementById('hm-lives-count').textContent = MAX_LIVES;
+      document.getElementById('hm-wrong-letters').textContent = '—';
+    }
+    return;
+  }
+  
+  // Слово загадано
+  document.getElementById('hm-setter').style.display = 'none';
+  document.getElementById('hm-game').style.display = '';
+  
+  // Отображаем слово (для угадывающего — скрыто, для загадавшего — открыто)
+  const word = d.word.toUpperCase();
+  const revealed = d.revealed || [];
+  let display = '';
+  for (let i = 0; i < word.length; i++) {
+    if (word[i] === ' ') { display += ' '; continue; }
+    if (revealed[i]) display += `<span class="revealed">${revealed[i]}</span>`;
+    else display += `<span class="hidden">_</span>`;
+  }
+  document.getElementById('hm-word-display').innerHTML = display;
+  document.getElementById('hm-lives-count').textContent = d.lives;
+  document.getElementById('hm-wrong-letters').textContent = (d.wrong || []).join(', ') || '—';
+  
+  // Рисуем виселицу
+  const wrongCount = (d.wrong || []).length;
+  const parts = ['hm-head', 'hm-body', 'hm-armL', 'hm-armR', 'hm-legL', 'hm-legR'];
+  parts.forEach((id, i) => {
+    document.getElementById(id).style.display = i < wrongCount ? '' : 'none';
+  });
+  
+  // Клавиатура (только для угадывающего)
+  const guesserEl = document.getElementById('hm-guesser');
+  const setterWaitEl = document.getElementById('hm-setter-wait');
+  
+  if (!isSetter) {
+    guesserEl.style.display = '';
+    setterWaitEl.style.display = 'none';
+    
+    const kb = document.getElementById('hm-keyboard');
+    kb.innerHTML = '';
+    const guessed = d.guessed || [];
+    const wrong = d.wrong || [];
+    const wordLetters = word.replace(/[^А-ЯЁ]/g, '').split('');
+    
+    for (const letter of ALPHABET) {
+      const btn = document.createElement('button');
+      btn.className = 'hm-key';
+      btn.textContent = letter;
+      if (guessed.includes(letter)) {
+        if (wordLetters.includes(letter)) btn.classList.add('correct');
+        else btn.classList.add('wrong');
+        btn.disabled = true;
+      }
+      if (d.status === 'finished') btn.disabled = true;
+      btn.onclick = () => guessLetter(letter);
+      kb.appendChild(btn);
+    }
+  } else {
+    guesserEl.style.display = 'none';
+    setterWaitEl.style.display = 'block';
+  }
+  
+  // Результат
+  if (d.status === 'finished') {
+    const resEl = document.getElementById('hm-result');
+    resEl.style.display = 'block';
+    if (d.winner === role) { resEl.textContent = '🏆 ТЫ ПОБЕДИЛ!'; resEl.style.color = '#6ee7b7'; }
+    else { resEl.textContent = '💀 ТЫ ПРОИГРАЛ'; resEl.style.color = '#fca5a5'; }
+    resEl.style.background = d.winner === role ? 'rgba(16,185,129,.2)' : 'rgba(220,38,38,.2)';
+  } else {
+    document.getElementById('hm-result').style.display = 'none';
+  }
+  
+  // Привязываем кнопку "Загадать" (только для хоста)
+  if (isSetter && !d.word) {
+    document.getElementById('hm-set-word').onclick = async () => {
+      const w = document.getElementById('hm-word-input').value.toUpperCase().trim();
+      if (!w || w.length < 2) return;
+      const fb = await initFB();
+      const revealed = w.split('').map(c => c === ' ' ? ' ' : null);
+      await fb.set(fb.ref('rooms/' + hmOnline.code), {
+        ...d, word: w, revealed, wrong: [], guessed: [], lives: MAX_LIVES, status: 'playing'
+      });
+    };
+  }
+}
+
+async function guessLetter(letter) {
+  if (!FB || !hmOnline) return;
+  const fb = FB;
+  
+  await fb.runTransaction(fb.ref('rooms/' + hmOnline.code), d => {
+    if (!d || d.status !== 'playing') return;
+    if (d.guesser !== hmOnline.role) return;
+    
+    const word = d.word.toUpperCase();
+    const guessed = d.guessed || [];
+    if (guessed.includes(letter)) return;
+    
+    const wordLetters = word.split('');
+    const revealed = d.revealed || wordLetters.map(c => c === ' ' ? ' ' : null);
+    const wrong = d.wrong || [];
+    
+    guessed.push(letter);
+    
+    let found = false;
+    for (let i = 0; i < wordLetters.length; i++) {
+      if (wordLetters[i] === letter) { revealed[i] = letter; found = true; }
+    }
+    
+    if (!found) {
+      wrong.push(letter);
+      d.lives--;
+    }
+    
+    d.guessed = guessed;
+    d.revealed = revealed;
+    d.wrong = wrong;
+    
+    // Проверка победы/поражения
+    const allRevealed = wordLetters.every((c, i) => c === ' ' || revealed[i]);
+    if (allRevealed) {
+      d.status = 'finished';
+      d.winner = 'p2'; // угадывающий выиграл
+    } else if (d.lives <= 0) {
+      d.status = 'finished';
+      d.winner = 'p1'; // загадавший выиграл
+    }
+    
+    return d;
+  });
+}
+
+document.getElementById('hm-cancel').onclick = () => leaveHm();
+document.getElementById('hm-leave').onclick = () => leaveHm();
+
+async function leaveHm() {
+  if (FB && hmOnline) {
+    try { await FB.set(FB.ref('rooms/' + hmOnline.code + '/status'), 'finished'); } catch(e){}
+  }
+  if (hmOnline && hmOnline.unsub) hmOnline.unsub();
+  hmOnline = null;
+  showHmScreen('lobby');
+  document.getElementById('hm-code-input').value = '';
+  document.getElementById('hm-error').textContent = '';
+}
+</script>
+</body>
+</html>
